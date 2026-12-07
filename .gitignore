@@ -1,0 +1,16 @@
+.env
+data/
+*.csv
+!experiments/**/*.csv
+certs/
+mosquitto/config/passwd
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.tflite
+*.keras
+*.h5
+.pio/
+.vscode/
+.DS_Store

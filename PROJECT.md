@@ -1,0 +1,102 @@
+# PROJECT.md — Water Quality Monitoring Network
+
+Document de lucru al echipei. Se citește la începutul fiecărei sesiuni și se actualizează la finalul fiecărui pas. Raportul final (IEEE, 4–6 pagini) se scrie din acest fișier.
+
+## 1. Context și scop
+
+- **Materie:** IoT & Edge Computing, master AIAC, 2026–2027. **Tema:** 2.9 „Water Quality Monitoring Network”.
+- **Scop:** un sistem complet senzor → edge → dashboard, pentru monitorizarea calității apei (pH, turbiditate, temperatură). Detecția de anomalii rulează la edge, pe gateway, nu în cloud.
+- **Motivație:** evenimentele de poluare (deversări acide sau bazice, sedimente, apă caldă evacuată, poluare lentă) trebuie detectate repede și local. Așa sistemul merge și cu conectivitate slabă sau intermitentă, iar spre cloud pleacă doar evenimentele, nu tot fluxul brut.
+
+## 2. Cerințe
+
+| Cod | Cerință |
+|---|---|
+| R1 | Noduri senzor ESP32 cu pH, turbiditate (NTU) și temperatură (DS18B20); până la hardware sunt simulate fidel |
+| R2 | Gateway de edge (Raspberry Pi) cu Mosquitto, serviciul de edge AI, InfluxDB și Grafana; deocamdată totul în Docker pe laptop |
+| R3 | MQTT: `water/{node}/ph`, `/turbidity`, `/temperature`, `/anomaly` (QoS 1), `/status` (retained, LWT „offline”) |
+| R4 | Detecție de anomalii la edge prin două metode comparate: baseline (praguri + EWMA/z-score) și model mic (autoencoder TFLite) |
+| R5 | Dashboard Grafana: variabila `node`, status online/offline, anomalii pe timeline, alerte |
+| R6 | Securitate: TLS pe 8883, user și parolă pentru fiecare nod, fără acces anonim, secretele în `.env` |
+| R7 | Experimente: precision, recall și F1 pe metodă și pe tip de eveniment, latența de detecție, edge vs cloud |
+| R8 | Reproductibilitate: README cu pași clari, seed fix, date generate local |
+
+## 3. Arhitectură
+
+### 3.1 Țintă
+
+```
+[ESP32 / nod virtual] --MQTT/TLS 8883--> [Mosquitto] --> [edge-ai] --> water/{node}/anomaly
+                                              |                               |
+                                              +-----------> [Telegraf] <------+
+                                                                 |
+                                                            [InfluxDB] --> [Grafana]
+```
+
+Principiul de bază: nodul virtual se comportă exact ca un ESP32, cu aceleași topicuri, același JSON și aceeași frecvență. Când vine hardware-ul, se înlocuiește doar sursa datelor.
+
+### 3.2 Contract MQTT
+
+| Topic | Payload | QoS | Retained |
+|---|---|---|---|
+| `water/{node}/ph` | `{"value": 7.21, "ts": <epoch ms>, "seq": <int>}` | 1 | nu |
+| `water/{node}/turbidity` | idem, în NTU | 1 | nu |
+| `water/{node}/temperature` | idem, în °C | 1 | nu |
+| `water/{node}/anomaly` | publicat de edge-ai (formatul se fixează la pasul 3) | 1 | nu |
+| `water/{node}/status` | `online` / `offline` (LWT) | 1 | da |
+
+- Frecvența: o citire la 5 s pe nod.
+- `seq` crește la fiecare citire. Cele trei mărimi ale aceleiași citiri au același `seq`, ca edge-ai să le poată alinia și detecțiile să poată fi potrivite cu ground truth-ul.
+
+### 3.3 Starea inițială (preluată de la coleg)
+
+Docker Compose cu Mosquitto 2 (1883, acces anonim), InfluxDB 2.7, Telegraf 1.32 și Grafana 11.3 cu dashboard provizionat. `simulator.py` simulează 2 noduri, publică un JSON comun pe `water/{node}/telemetry` și face singur detecția (praguri + EWMA). Ground truth-ul (`label`) era trimis pe MQTT.
+
+## 4. Decizii
+
+| # | Data | Decizie | Motiv |
+|---|---|---|---|
+| D1 | 2026-12-07 | Payload `{"value","ts","seq"}`, cu `ts` în epoch ms | Același format va fi trimis de firmware-ul ESP32; `seq` permite alinierea mărimilor și evaluarea |
+| D2 | 2026-12-07 | O citire la 5 s pe nod | Realist pentru ESP32 alimentat de la rețea; pentru experimente există un mod de timp accelerat sau offline |
+| D3 | 2026-12-07 | Secretele în `.env` (ignorat de git); în repo e doar `.env.example` | Cerința de securitate R6; fără secrete în cod |
+| D4 | 2026-12-07 | Datele generate (CSV) nu intră în git | Se regenerează determinist, cu seed fix |
+| D5 | 2026-12-07 | Detecția se mută din simulator într-un serviciu separat `edge-ai` | Nodul trimite doar date brute, ca un ESP32 real; detecția aparține gateway-ului |
+| D6 | 2026-12-07 | Ground truth-ul se salvează local, în `data/ground_truth/`, nu se trimite pe MQTT | Un senzor real nu își cunoaște eticheta |
+| D7 | 2026-12-07 | Lucrul se face direct pe `main`, fără push fără acord | Decizie de echipă |
+| D8 | 2026-12-07 | Autoencoderul se antrenează cu TensorFlow, iar inferența la edge folosește doar runtime-ul LiteRT | Runtime ușor, disponibil pe arm64 (Raspberry Pi) |
+
+## 5. Stare curentă
+
+| Pas | Descriere | Stare |
+|---|---|---|
+| 1 | Restructurare: README, PROJECT.md, `.env`, CSV scos din git | gata (2026-12-07) |
+| 2 | Nod virtual: date brute pe topicuri separate, status + LWT, ground truth separat | urmează |
+| 3 | Serviciul edge-ai: baseline + autoencoder TFLite | planificat |
+| 4 | Telegraf pe topicurile noi; Grafana cu `node`, status, anomalii, alerte | planificat |
+| 5 | TLS 8883 + autentificare + ACL | planificat |
+| 6 | Experimente: P/R/F1, latență, edge vs cloud | planificat |
+| 7 | Schelet de firmware ESP32 (PlatformIO, Arduino) | planificat |
+
+**Note:**
+- Docker nu e încă instalat pe laptopul de dezvoltare, deci stack-ul nu a fost testat end-to-end după restructurare.
+- Codul nu are comentarii. Dacă sunt absolut necesare, se scriu cu litere mici și fără diacritice.
+
+### Jurnal
+
+- **2026-12-07, pasul 1:** am mutat secretele (token InfluxDB, parole InfluxDB și Grafana) din compose, Telegraf și datasource-ul Grafana în `.env`, prin substituție `${VAR}`. Am adăugat `.gitignore` și `.env.example`, am scos `simulated_readings.csv` din git, am curățat comentariile din cod și am scris README-ul și acest document.
+
+## 6. Metodologie Edge/AI
+
+Se completează la pasul 3.
+
+- **Evenimente simulate:** `acid` (pH −1.8), `base` (pH +1.4), `mud` (+60 NTU), `hot` (+8 °C), `slow_ph_drift` (pH scade cu 0.04 la fiecare citire). Fiecare durează 15–40 de citiri.
+- **Baseline:** praguri absolute (pH 6.5–8.5, T 2–30 °C, NTU 0–50) plus EWMA pe fiecare mărime (α = 0.05, k = 4σ, warm-up de 20 de citiri). Baseline-ul nu se actualizează cu valorile marcate ca anomalii.
+- **Autoencoder:** se definește la pasul 3.
+
+## 7. Date
+
+Se completează la pasul 2: generator, seed-uri, volume de date, împărțirea train/test.
+
+## 8. Experimente și rezultate
+
+Se completează la pasul 6.

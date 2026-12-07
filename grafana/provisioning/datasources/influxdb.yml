@@ -8,7 +8,7 @@ datasources:
     isDefault: true
     jsonData:
       version: Flux
-      organization: waterlab
-      defaultBucket: water
+      organization: ${INFLUXDB_ORG}
+      defaultBucket: ${INFLUXDB_BUCKET}
     secureJsonData:
-      token: wq-dev-token-change-me
+      token: ${INFLUXDB_TOKEN}
