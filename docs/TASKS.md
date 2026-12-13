@@ -5,9 +5,9 @@
 | # | Sarcină | Pas | Responsabil | Stare | Fișiere atinse |
 |---|---|---|---|---|---|
 | T1 | Restructurare repo, `.env`, documentație | 1 | Darius | gata | tot repo-ul |
-| T2 | Autoencoder TinyML: antrenare, cuantizare int8, rezultate | 3 | Mihai | gata | `model/`, `simulator/edge_model.py` |
+| T2 | Autoencoder TinyML: antrenare, cuantizare int8, rezultate | 3 | Mihai | gata | `model/`, `edge-ai/edge_model.py` |
 | T3 | Nod virtual ESP32: topicuri, status, last will, ground truth | 2 | Darius | gata | `simulator/` |
-| T4 | Serviciul `edge-ai`: EWMA + autoencoder, publicare anomalii | 3 | | liber | `edge-ai/`, `docker-compose.yml` |
+| T4 | Serviciul `edge-ai`: EWMA + autoencoder, publicare anomalii | 3 | Darius | gata | `edge-ai/`, `docker-compose.yml` |
 | T5 | Telegraf + Grafana: variabila `node`, status, timeline, alerte | 4 | | liber | `telegraf/`, `grafana/` |
 | T6 | TLS + autentificare + ACL în Mosquitto | 5 | | liber | `mosquitto/`, `certs/`, `.env` |
 | T7 | Experimente: P/R/F1, latență, edge vs cloud | 6 | | liber | `experiments/`, `docs/EXPERIMENTS.md` |

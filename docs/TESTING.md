@@ -44,4 +44,16 @@ Pentru mai multe evenimente într-un demo pui `SIM_ANOMALY_PROB=0.05` în `.env`
 
 ## Pasul 3 — edge-ai
 
-Se completează la pasul 3.
+| Verificare | Comandă | Rezultat așteptat |
+|---|---|---|
+| Serviciul rulează cu int8 | `docker compose logs edge-ai` | `edge-ai conectat la mosquitto:1883, autoencoder: ai_edge_litert.interpreter` |
+| Statusul gateway-ului | `docker exec wq-mosquitto mosquitto_sub -t "edge/status" -v -W 2` | `edge/status online` |
+| Scor la fiecare citire | `docker exec -it wq-mosquitto mosquitto_sub -t "water/+/score" -v` | Câte un mesaj pentru fiecare citire, cu `ewma`, `ae`, `ae_score`, `z_*` și `latency_ms`. `ae_score` apare după primele 20 de citiri (~100 s). |
+| Alarme | `docker exec -it wq-mosquitto mosquitto_sub -t "water/+/anomaly" -v` | Mesaje doar în timpul evenimentelor. În `docker compose logs -f node1` evenimentul apare între paranteze, de exemplu `[acid]`. |
+| Mai multe evenimente | pui `SIM_ANOMALY_PROB=0.2` în `.env`, apoi `docker compose up -d node1 node2` | În ~2–3 minute apar alarme; la final revii la 0.01 |
+| Panourile de anomalii | Grafana | „Anomalii pe edge” și „Scor anomalie TinyML” au date |
+| Reboot nod | după ~1 minut, `docker restart wq-node1`, apoi `docker compose logs edge-ai` | `node1: seq a revenit de la N la 0, stare resetata` |
+| Detector offline (din `edge-ai`, local) | `python ..\simulator\simulator.py --offline --node-ids node1,node2,node3,node4,node5 --steps 3000 --seed 2 --events legacy --out ..\data\offline\legacy.csv`, apoi `python replay.py ..\data\offline\legacy.csv` | Praguri + EWMA: P 1.000, R 0.929, F1 0.963 |
+| Int8 la fel ca float | `docker cp` CSV-ul în container, apoi `docker exec wq-edge-ai python replay.py /tmp/legacy.csv` | Aceleași metrici, cu diferențe de cel mult ±0.002 |
+
+Local, `replay.py` cere `pip install numpy`. Fără `ai-edge-litert` (care nu are pachet pentru Windows), folosește automat greutățile float.

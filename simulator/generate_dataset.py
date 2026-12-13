@@ -2,6 +2,9 @@ import argparse
 import csv
 import os
 import random
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "edge-ai"))
 
 from baseline import BaselineDetector
 from node_model import LEGACY_EVENTS, VirtualNode

@@ -28,6 +28,34 @@ Recall pe tip de eveniment:
 
 Pe scurt: EWMA prinde salturile bruște, iar autoencoderul prinde drift-ul lent. Cele două se completează.
 
+## E0b. Verificarea serviciului edge-ai (pasul 3)
+
+- **Date:** `simulator.py --offline --node-ids node1..node5 --steps 3000 --seed 2`.
+- **Reproducere:** `edge-ai/replay.py`. „toate” înseamnă cele 7 evenimente; „legacy” înseamnă primele 5.
+
+| Set | Metodă | P | R | F1 | Rata alarmelor false |
+|---|---|---|---|---|---|
+| legacy | Praguri + EWMA | 1.000 | 0.929 | 0.963 | 0.00% |
+| legacy | Autoencoder (float) | 0.557 | 0.791 | 0.654 | 16.35% |
+| legacy | Combinat (OR) | 0.611 | 0.989 | 0.756 | 16.35% |
+| toate | Praguri + EWMA | 1.000 | 0.787 | 0.881 | 0.00% |
+| toate | Autoencoder (float) | 0.530 | 0.733 | 0.615 | 14.17% |
+| toate | Combinat (OR) | 0.570 | 0.864 | 0.687 | 14.17% |
+
+Rata de detecție pe evenimentele noi („toate”):
+
+| Eveniment | EWMA | AE | OR |
+|---|---|---|---|
+| spike | 1.000 | 1.000 | 1.000 |
+| stuck | 0.000 | 0.018 | 0.018 |
+
+Observații:
+- Alarmele false ale autoencoderului vin aproape toate din cele 20 de citiri de după un eveniment: 95% acolo, față de 0.39% în rest. Explicația e în [METHODOLOGY.md](METHODOLOGY.md#constatare-alarmele-false-ale-autoencoderului-după-un-eveniment).
+- `stuck` (senzor blocat) nu e prins de nicio metodă. Valoarea fixă rămâne în interval și nu produce salturi. Ar fi nevoie de un detector de varianță nulă.
+- **Int8 vs float:** deciziile autoencoderului coincid în **99.89%** din citiri, iar metricile diferă cu cel mult 0.002.
+- **Cost la edge (laptop, container Docker, LiteRT int8):** inferența autoencoderului durează 51 µs (mediană) și 107 µs (p95) pe fereastră; baseline-ul durează ~25 µs.
+- **Live:** de la citirea senzorului la decizia publicată trec 1–2 ms (broker și edge pe aceeași mașină).
+
 ## Experimente planificate (pasul 6)
 
 | Cod | Experiment | Metrică | Stare |

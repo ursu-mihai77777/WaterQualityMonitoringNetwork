@@ -1,30 +1,36 @@
 # STATUS — unde am rămas
 
-**Actualizat:** 2026-12-13, după pasul 2.
+**Actualizat:** 2026-12-13, după pasul 3.
 
 ## Pe scurt
 
-Sistemul rulează complet în Docker: 2 noduri virtuale ESP32 → Mosquitto → Telegraf → InfluxDB → Grafana. Nodurile trimit doar date brute și au status online/offline. **Detecția anomaliilor e momentan oprită**: a fost scoasă din simulator și urmează să intre în serviciul `edge-ai`.
+Sistemul complet rulează în Docker: 2 noduri virtuale ESP32 → Mosquitto → **edge-ai** (EWMA + autoencoder int8) → Telegraf → InfluxDB → Grafana. Anomaliile sunt detectate la edge și publicate pe `water/{node}/anomaly`.
 
-## Ultimul pas făcut: pasul 2, nodul virtual
+## Ultimul pas făcut: pasul 3, serviciul edge-ai
 
-- Simulatorul publică pe `water/{node}/ph`, `/turbidity` și `/temperature` mesajul `{"value","ts","seq"}` (QoS 1) și ține `water/{node}/status` (retained, cu last will).
-- Ground truth-ul se scrie doar local, în `data/ground_truth/`.
-- Nodurile rulează ca containerele `wq-node1` și `wq-node2`.
-- Cum verifici: [docs/TESTING.md](docs/TESTING.md#pasul-2--nod-virtual).
+- Containerul `wq-edge-ai` aliniază citirile pe `seq` și rulează ambele metode, cu modelul colegului în varianta int8 prin LiteRT.
+- Publică `water/{node}/score` la fiecare citire, `water/{node}/anomaly` doar la alarme și `edge/status`.
+- Panourile de anomalii din Grafana funcționează din nou.
+- `edge-ai/replay.py` rulează același detector offline, pentru experimente.
+- Cum verifici: [docs/TESTING.md](docs/TESTING.md#pasul-3--edge-ai).
 
-## Următorul pas: pasul 3, serviciul `edge-ai`
+**De verificat data viitoare:** testul de reboot al unui nod (`docker restart wq-node1`, apoi `docker compose logs edge-ai` trebuie să arate „stare resetata”). Stack-ul a fost oprit în timpul testului.
 
-1. Un container nou, `edge-ai/`, care se abonează la citirile brute și le aliniază pe `seq`.
-2. Rulează două metode: praguri + EWMA (mutate din `simulator/baseline.py`) și autoencoderul colegului (`model/`, LiteRT int8).
-3. Publică pe `water/{node}/anomaly` (QoS 1) un mesaj cu metoda, scorul, mărimile afectate, `seq` și latența.
-4. Telegraf scrie anomaliile în InfluxDB, iar panourile de anomalii din Grafana se refac.
+**Constatări importante pentru raport** (detalii în [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md)):
+- Autoencoderul dă ~20 de citiri de alarmă falsă după fiecare eveniment.
+- Senzorul blocat (`stuck`) nu e detectat de nicio metodă.
+
+## Următorul pas: pasul 4, dashboard-ul complet
+
+1. Variabila `node` (o stație sau toate), panou de status online/offline pentru stații și gateway.
+2. Anomaliile marcate pe graficele de mărimi și un timeline de evenimente pentru fiecare stație și metodă.
+3. Indicatoare (gauge) cu zone de culoare, tabel cu ultimele alarme, design refăcut.
+4. Reguli de alertă Grafana provizionate.
 
 ## Ce rămâne după
 
 | Pas | Ce înseamnă |
 |---|---|
-| 4 | Dashboard complet: variabila `node`, panou de status, anomalii pe timeline, alerte |
 | 5 | Securitate: TLS pe 8883, user și parolă pentru fiecare nod, ACL |
 | 6 | Experimente pentru raport: P/R/F1, latență, edge vs cloud |
 | 7 | Schelet de firmware ESP32 |
@@ -37,4 +43,4 @@ Sistemul rulează complet în Docker: 2 noduri virtuale ESP32 → Mosquitto → 
 ## Starea git
 
 - Lucrăm direct pe `main`. Înainte de lucru dai **pull** (Sync), după commit dai **push**.
-- Ultimele commit-uri: pasul 2 și documentația. Verifică cu `git log --oneline -5`.
+- Ultimul commit: pasul 3. Verifică cu `git log --oneline -5`.

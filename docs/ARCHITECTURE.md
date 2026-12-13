@@ -23,7 +23,7 @@ Principiul de bază: nodul virtual se comportă exact ca un ESP32, cu aceleași 
 | `wq-telegraf` | telegraf:1.32 | – | MQTT → InfluxDB |
 | `wq-influxdb` | influxdb:2.7 | 8086 | Baza de date pentru serii de timp |
 | `wq-grafana` | grafana/grafana:11.3.0 | 3000 | Dashboard și alerte |
-| `wq-edge-ai` | build din `edge-ai/` (pasul 3) | – | Detecția anomaliilor la edge |
+| `wq-edge-ai` | build din `edge-ai/` | – | Detecția anomaliilor la edge (EWMA + autoencoder int8 prin LiteRT); modelul e montat din `model/` |
 
 Pe gateway-ul final (Raspberry Pi) rulează aceleași containere, mai puțin nodurile virtuale, care sunt înlocuite de ESP32.
 
@@ -34,7 +34,9 @@ Pe gateway-ul final (Raspberry Pi) rulează aceleași containere, mai puțin nod
 | `water/{node}/ph` | `{"value": 7.21, "ts": <epoch ms>, "seq": <int>}` | 1 | nu |
 | `water/{node}/turbidity` | idem, în NTU | 1 | nu |
 | `water/{node}/temperature` | idem, în °C | 1 | nu |
-| `water/{node}/anomaly` | publicat de edge-ai (formatul se fixează la pasul 3) | 1 | nu |
+| `water/{node}/anomaly` | publicat de edge-ai **doar la anomalie**: `{"seq","ts","edge_ts","latency_ms","anomaly":1,"methods":"ewma,ae","metrics":"ph","ae_score"}` | 1 | nu |
+| `water/{node}/score` | publicat de edge-ai la **fiecare citire**: deciziile `ewma`/`ae`/`anomaly`, `ae_score`, `z_ph`, `z_temperature`, `z_turbidity`, `methods`, `metrics`, `baseline_us`, `ae_us`, `latency_ms`, `transport_ms` | 0 | nu |
+| `edge/status` | `online` / `offline` (last will al edge-ai) | 1 | da |
 | `water/{node}/status` | `online` / `offline` (LWT) | 1 | da |
 
 - Frecvența: o citire la 5 s pe nod.
@@ -48,7 +50,9 @@ Pe gateway-ul final (Raspberry Pi) rulează aceleași containere, mai puțin nod
 |---|---|---|---|---|
 | `reading` | `node`, `metric` (`ph`, `temperature`, `turbidity`) | `value`, `seq` | `ts` de la nod | `water/+/ph`, `turbidity`, `temperature` |
 | `status` | `node` | `value` (`online` / `offline`) | sosirea la Telegraf | `water/+/status` |
-| `anomaly` | se definește la pasul 3 | | | `water/+/anomaly` |
+| `score` | `node` | `ewma`, `ae`, `anomaly`, `ae_score`, `z_*`, `methods`, `metrics`, `baseline_us`, `ae_us`, `latency_ms`, `transport_ms`, `seq` | `ts` al citirii | `water/+/score` |
+| `anomaly` | `node` | `anomaly`, `methods`, `metrics`, `ae_score`, `latency_ms`, `seq`, `edge_ts` | `ts` al citirii | `water/+/anomaly` |
+| `edge_status` | – | `value` (`online` / `offline`) | sosirea la Telegraf | `edge/status` |
 
 ## Structura repo-ului
 
@@ -58,7 +62,8 @@ PROJECT.md           scop, cerințe, cuprins
 CONTRIBUTING.md      reguli de lucru în echipă
 docs/                documentație (arhitectură, decizii, jurnal, teste, experimente, raport)
 docker-compose.yml   stack-ul de edge
-simulator/           noduri virtuale, generator de date, inferența modelului (temporar)
+simulator/           noduri virtuale (node_model, simulator), generator de date pentru antrenare
+edge-ai/             serviciul de edge: baseline, autoencoder, detector, service (MQTT), replay (offline)
 model/               autoencoderul antrenat și rezultatele lui
 mosquitto/ telegraf/ grafana/   configurații
 data/                ground truth și date generate (nu intră în git)
@@ -69,3 +74,16 @@ data/                ground truth și date generate (nu intră în git)
 Docker Compose cu Mosquitto 2 (1883, acces anonim), InfluxDB 2.7, Telegraf 1.32 și Grafana 11.3 cu dashboard provizionat. `simulator.py` simulează 2 noduri, publică un JSON comun pe `water/{node}/telemetry` și face singur detecția (praguri + EWMA). Ground truth-ul (`label`) era trimis pe MQTT.
 
 **Contribuția colegului din 2026-12-13** (commit `7a607b8`): un autoencoder TinyML antrenat și cuantizat int8, în `model/`, cu notebook, `model_data.h` pentru ESP32, metrici și grafice. Mai aduce `simulator/edge_model.py` (inferență cu LiteRT, tflite_runtime sau TensorFlow, plus o variantă numpy) și `simulator/generate_dataset.py` (generator offline de train/test). Simulatorul rulează acum EWMA și autoencoderul și publică `anomaly_ewma`, `anomaly_ml`, `ml_score` și `anomaly` (OR între cele două).
+
+## Serviciul edge-ai
+
+```
+water/+/ph ─┐
+water/+/temperature ─┼─> aliniere pe (node, seq) ─> EdgeDetector ─┬─> water/{node}/score   (fiecare citire)
+water/+/turbidity ─┘     timeout 15 s pentru grupuri incomplete     └─> water/{node}/anomaly (doar alarme)
+```
+
+- `detector.py` (`EdgeDetector`) nu știe de MQTT. Același cod rulează live (`service.py`) și offline (`replay.py`), deci experimentele măsoară exact ce rulează pe gateway.
+- Clientul MQTT are `client_id=edge-ai` și `clean_session=false`, cu QoS 1 pe citiri. Dacă edge-ai repornește, brokerul îi păstrează mesajele.
+- Dacă `seq` unui nod scade cu mai mult de 10 (nodul a repornit), starea acelui nod se resetează: EWMA și fereastra autoencoderului.
+- `water/{node}/anomaly` conține doar alarmele. Ar fi singurul flux trimis spre cloud, de unde și economia de trafic față de varianta cu tot fluxul brut în cloud.

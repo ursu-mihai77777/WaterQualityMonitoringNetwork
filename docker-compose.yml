@@ -59,6 +59,20 @@ services:
       - grafana-data:/var/lib/grafana
     restart: unless-stopped
 
+  edge-ai:
+    build: ./edge-ai
+    container_name: wq-edge-ai
+    depends_on:
+      - mosquitto
+    environment:
+      MQTT_HOST: mosquitto
+      MQTT_PORT: "1883"
+      MODEL_DIR: /model
+      EDGE_USE_AE: ${EDGE_USE_AE:-1}
+    volumes:
+      - ./model:/model:ro
+    restart: unless-stopped
+
   node1:
     build: ./simulator
     container_name: wq-node1

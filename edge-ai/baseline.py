@@ -1,6 +1,8 @@
 import math
 from dataclasses import dataclass, field
 
+METRICS = ("ph", "temperature", "turbidity")
+
 LIMITS = {
     "ph": (6.5, 8.5),
     "temperature": (2.0, 30.0),
@@ -17,13 +19,16 @@ class EwmaDetector:
     mean: float | None = None
     var: float = 0.0
     n: int = 0
+    last_z: float = 0.0
 
     def update(self, x: float) -> bool:
         if self.mean is None:
             self.mean = x
             self.n = 1
+            self.last_z = 0.0
             return False
         std = max(math.sqrt(self.var), self.min_std)
+        self.last_z = (x - self.mean) / std
         is_anomaly = self.n >= self.warmup and abs(x - self.mean) > self.k * std
         if not is_anomaly:
             diff = x - self.mean
@@ -41,10 +46,18 @@ class BaselineDetector:
         "turbidity": EwmaDetector(min_std=0.8),
     })
 
-    def update(self, values: dict) -> dict:
-        flags = {}
-        for metric, (lo, hi) in LIMITS.items():
+    def evaluate(self, values: dict) -> dict:
+        out = {}
+        for metric in METRICS:
+            lo, hi = LIMITS[metric]
             x = values[metric]
             ewma_hit = self.detectors[metric].update(x)
-            flags[metric] = int(not (lo <= x <= hi) or ewma_hit)
-        return flags
+            out[metric] = {
+                "threshold": int(not (lo <= x <= hi)),
+                "ewma": int(ewma_hit),
+                "z": self.detectors[metric].last_z,
+            }
+        return out
+
+    def update(self, values: dict) -> dict:
+        return {m: int(r["threshold"] or r["ewma"]) for m, r in self.evaluate(values).items()}

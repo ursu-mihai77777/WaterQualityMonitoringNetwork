@@ -42,7 +42,7 @@ def _load_interpreter(path):
 
 
 class EdgeAnomalyModel:
-    def __init__(self, model_dir: str):
+    def __init__(self, model_dir: str, backend: str | None = None):
         with open(os.path.join(model_dir, "model_config.json")) as f:
             self.cfg = json.load(f)
         self.window = self.cfg["window"]
@@ -51,7 +51,7 @@ class EdgeAnomalyModel:
         self.buffers: dict[str, deque] = {}
 
         tfl_path = os.path.join(model_dir, self.cfg["tflite_file"])
-        self.interpreter, self.backend = _load_interpreter(tfl_path)
+        self.interpreter, self.backend = (None, None) if backend == "numpy" else _load_interpreter(tfl_path)
         if self.interpreter is not None:
             self.interpreter.allocate_tensors()
             self.inp = self.interpreter.get_input_details()[0]
@@ -84,8 +84,9 @@ class EdgeAnomalyModel:
     def score_window(self, raw_window: np.ndarray) -> float:
         x = normalize_windows(raw_window[None, ...], self.std)[0]
         rec = self._reconstruct(x)
-        err = float(np.mean((x - rec) ** 2))
-        return err / self.threshold
+        sq = (x - rec) ** 2
+        self.last_feature_error = sq.reshape(-1, len(self.std)).mean(axis=0)
+        return float(np.mean(sq)) / self.threshold
 
     def update(self, node: str, ph: float, temp: float, ntu: float):
         buf = self.buffers.setdefault(node, deque(maxlen=self.window))

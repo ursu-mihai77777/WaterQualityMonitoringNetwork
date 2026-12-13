@@ -22,7 +22,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Pornește brokerul, baza de date, Telegraf, Grafana și două noduri virtuale (`wq-node1`, `wq-node2`). Fiecare nod trimite o citire la 5 s.
+Pornește brokerul, baza de date, Telegraf, Grafana, serviciul de detecție `wq-edge-ai` și două noduri virtuale (`wq-node1`, `wq-node2`). Fiecare nod trimite o citire la 5 s.
 
 | Serviciu | Adresă |
 |---|---|
@@ -40,6 +40,9 @@ Același contract îl respectă și firmware-ul ESP32.
 | `water/{node}/turbidity` | idem, în NTU | 1 | nu |
 | `water/{node}/temperature` | idem, în °C | 1 | nu |
 | `water/{node}/status` | `online` / `offline` (last will) | 1 | da |
+| `water/{node}/anomaly` | alarmă de la edge-ai: `methods`, `metrics`, `ae_score`, `latency_ms` | 1 | nu |
+| `water/{node}/score` | decizia edge-ai la fiecare citire | 0 | nu |
+| `edge/status` | `online` / `offline` al edge-ai | 1 | da |
 
 - `ts` e timpul citirii, în epoch ms.
 - `seq` crește la fiecare citire și e același pentru cele trei mărimi ale unei citiri.
@@ -86,6 +89,28 @@ python simulator.py --offline --node-ids node1,node2,node3 --steps 20000 --seed 
 
 Scrie fără MQTT `data/offline/raw_seed7.csv`, cu coloanele `node, seq, ts, ph, temperature, turbidity, event, label`. Același seed dă aceleași date.
 
+## Serviciul edge-ai
+
+`edge-ai/` primește citirile, le aliniază pe `seq` și rulează două metode:
+- praguri + EWMA;
+- autoencoderul int8 din `model/`, prin LiteRT.
+
+Pentru fiecare citire publică scorul. La anomalie publică în plus o alarmă. Logurile se văd cu:
+
+```bash
+docker compose logs -f edge-ai
+```
+
+Același detector se poate rula offline, pe un CSV generat:
+
+```bash
+python simulator/simulator.py --offline --node-ids node1,node2,node3 --steps 3000 --seed 2 --out data/offline/test.csv
+pip install numpy
+python edge-ai/replay.py data/offline/test.csv --out data/offline/test_decisions.csv
+```
+
+Afișează precision, recall și F1 pe metodă și rata de detecție pe tip de eveniment.
+
 ## Set de date pentru antrenare
 
 ```bash
@@ -130,7 +155,8 @@ docker-compose.yml   stack-ul de edge
 mosquitto/           configurația brokerului MQTT
 telegraf/            MQTT -> InfluxDB
 grafana/             datasource și dashboard provizionate
-simulator/           noduri virtuale (node_model, simulator), generator de date, inferența modelului
+simulator/           noduri virtuale (node_model, simulator), generator de date pentru antrenare
+edge-ai/             detecția la edge: baseline, edge_model, detector, service, replay
 data/                ground truth și date generate (nu intră în git)
 model/               autoencoderul antrenat și rezultatele lui
 ```

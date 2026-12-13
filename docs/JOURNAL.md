@@ -17,3 +17,16 @@ Ce s-a făcut și ce s-a verificat, în ordine cronologică. La fiecare intrare:
     - `generate_dataset.py` produce același CSV, octet cu octet, ca versiunea colegului.
     - Modul offline e determinist și generează 60.000 de citiri în mai puțin de o secundă.
 - **2026-12-13, documentație:** am împărțit PROJECT.md în fișiere cu un singur rol: `STATUS.md`, `CONTRIBUTING.md` și, în `docs/`, `ARCHITECTURE`, `DECISIONS`, `METHODOLOGY`, `EXPERIMENTS`, `JOURNAL`, `TESTING`, `DEMO`, `TASKS`, `REPORT_OUTLINE`, `HARDWARE` și `figures/`. PROJECT.md rămâne cuprinsul.
+- **2026-12-13, pasul 3:** serviciul `edge-ai` (container `wq-edge-ai`).
+  - Aliniază citirile pe `seq` și rulează praguri + EWMA și autoencoderul int8 (LiteRT).
+  - Publică `water/{node}/score` la fiecare citire, `water/{node}/anomaly` la alarmă și `edge/status` cu last will.
+  - Telegraf scrie măsurătorile `score`, `anomaly` și `edge_status`, iar panourile de anomalii din Grafana au fost refăcute pe noua schemă.
+  - `replay.py` rulează detectorul pe CSV-uri offline.
+  - Verificări:
+    - `generate_dataset.py` dă în continuare date identice octet cu octet.
+    - Int8 și float iau aceeași decizie în 99.89% din cazuri.
+    - Inferența durează 51 µs (mediană).
+    - Live: mesajele de scor ajung în InfluxDB, iar un eveniment real de pH pe `node2` a produs alarme de la ambele metode.
+    - De la senzor la decizie trec 1–2 ms.
+  - Constatare: autoencoderul dă alarme false ~20 de citiri după fiecare eveniment, iar `stuck` nu e detectat. Detalii în `METHODOLOGY.md` și `EXPERIMENTS.md`.
+  - Testul de reboot (resetarea stării) nu a putut fi rulat live, pentru că stack-ul a fost oprit în timpul testului. Logica e implementată și se verifică data viitoare, conform `TESTING.md`.
