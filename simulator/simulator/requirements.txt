@@ -1,0 +1,4 @@
+paho-mqtt>=2.0
+numpy
+# optional, pentru a rula modelul .tflite int8 (altfel se foloseste rezerva numpy):
+# tensorflow    sau    ai-edge-litert
