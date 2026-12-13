@@ -82,13 +82,14 @@ Docker Compose cu Mosquitto 2 (1883, acces anonim), InfluxDB 2.7, Telegraf 1.32 
 | 7 | Schelet de firmware ESP32 (PlatformIO, Arduino) | planificat |
 
 **Note:**
-- Docker nu e încă instalat pe laptopul de dezvoltare, deci stack-ul nu a fost testat end-to-end după restructurare.
+- Mediul de dezvoltare: Windows 10 cu Docker Desktop (per-user, backend WSL 2) și Python 3.13.
 - Codul nu are comentarii. Dacă sunt absolut necesare, se scriu cu litere mici și fără diacritice.
 
 ### Jurnal
 
 - **2026-12-07, pasul 1:** am mutat secretele (token InfluxDB, parole InfluxDB și Grafana) din compose, Telegraf și datasource-ul Grafana în `.env`, prin substituție `${VAR}`. Am adăugat `.gitignore` și `.env.example`, am scos `simulated_readings.csv` din git, am curățat comentariile din cod și am scris README-ul și acest document.
 - **2026-12-13, merge și curățenie:** am integrat commit-ul colegului. La conflictul din `docker-compose.yml` am păstrat varianta cu `.env`. Am șters duplicatele copiate din greșeală (`simulator/model`, `simulator/simulator`, `simulator/grafana`, `simulator/telegraf`, `simulator/mosquitto`, `simulator/docker-compose.yml`, care conținea și secrete în clar). Am scos din git `__pycache__` și `live_readings.csv`. Am mutat conținutul din `simulator/README.md` în README-ul principal și aici. Am verificat că modelul se încarcă (varianta numpy) și că generatorul de date rulează.
+- **2026-12-13, verificare end-to-end:** Docker Desktop instalat. `docker compose up -d` pornește toate cele 4 containere cu secretele din `.env`. Simulatorul publică, Telegraf scrie în InfluxDB (am verificat cu o interogare Flux că sosesc puncte pentru node1 și node2), datasource-ul Grafana răspunde OK și dashboard-ul e provizionat.
 
 ## 6. Metodologie Edge/AI
 
