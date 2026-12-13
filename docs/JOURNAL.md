@@ -60,3 +60,4 @@ Ce s-a făcut și ce s-a verificat, în ordine cronologică. La fiecare intrare:
     - Toate interogările dashboard-ului rulează fără erori, iar timeline-ul arată rândul „senzor blocat”.
     - Live, după `stuck` injectat pe node2, detectorul de senzor blocat a dat alarmă; `acid` a fost detectat fără alarme false după eveniment.
   - Stack-ul a fost oprit în timpul injecțiilor live, așa că E3 are doar 116 citiri potrivite cu ground truth pentru detecție; latențele vin din 1000 de citiri. Se poate reface cu `live.py` după o rulare mai lungă.
+- **2026-12-13, raport:** prima variantă completă a raportului IEEE (`docs/raport/Raport_IEEE_WaterQuality.docx`, 4 pagini, două coloane, 5 figuri, 5 tabele, 10 referințe) și ghidul de vorbit `docs/raport/PREZENTARE.md`. Figurile la lățime de coloană se generează cu `experiments/report_figures.py`. De completat: numele autorilor, facultatea și e-mailurile din antet.

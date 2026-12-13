@@ -59,6 +59,8 @@ Nodul virtual se comportă exact ca un ESP32, cu aceleași topicuri, același JS
 | [docs/METHODOLOGY.md](docs/METHODOLOGY.md) | Detecția la edge, simularea, datele | Metodologie Edge/AI, Date |
 | [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) | Protocoale și rezultate | Experimente și rezultate |
 | [docs/REPORT_OUTLINE.md](docs/REPORT_OUTLINE.md) | Scheletul raportului IEEE | Toate |
+| [docs/raport/Raport_IEEE_WaterQuality.docx](docs/raport/Raport_IEEE_WaterQuality.docx) | Raportul IEEE, prima variantă completă (4 pagini) | Toate |
+| [docs/raport/PREZENTARE.md](docs/raport/PREZENTARE.md) | Ce spunem la fiecare secțiune, împărțirea pe prezentatori, întrebări probabile | Prezentare |
 | [docs/HARDWARE.md](docs/HARDWARE.md) | Componente, conexiuni, calibrare | Implementare |
 | [docs/JOURNAL.md](docs/JOURNAL.md) | Jurnalul pe date | – |
 

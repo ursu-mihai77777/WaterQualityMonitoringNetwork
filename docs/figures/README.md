@@ -14,3 +14,4 @@ Aici punem graficele și capturile folosite în raport și în prezentare. Numel
 | `fig_e3_live.png` | Latența live și timpul de inferență (E3) | Experimente | `experiments/live.py` (stack pornit) |
 | `fig_e4_edge_cloud.png` | Edge vs cloud: latență și trafic (E4) | Experimente | `experiments/edge_vs_cloud.py` |
 | `fig_e5_cost.png` | Costul detecției pe gateway (E5) | Experimente | `experiments/cost.py` |
+| `fig_r1_architecture.png`, `fig_r2_dashboard.png`, `fig_r3_series.png`, `fig_r4_f1.png`, `fig_r5_edge_cloud.png` | Figurile 1–5 din raport, la lățimea unei coloane | Raport | `experiments/report_figures.py` (`fig_r2` e decupată din `fig_dashboard.png`) |
