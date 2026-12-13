@@ -1,6 +1,6 @@
 # STATUS — unde am rămas
 
-**Actualizat:** 2026-12-13, după pasul 6.
+**Actualizat:** 2026-12-13, după pasul 6 și prima variantă a raportului.
 
 ## Pe scurt
 
@@ -21,7 +21,13 @@ Sistemul complet rulează în Docker, securizat: 2 noduri virtuale ESP32 → Mos
 - Dashboard: rândul „senzor blocat” în timeline și noile combinații în „Ultimele alarme”.
 - Cum verifici: [docs/TESTING.md](docs/TESTING.md#pasul-6--experimente-și-detectoare-noi).
 
-## Următorul pas: pasul 7, firmware ESP32
+## Făcut după pasul 6
+
+- Raportul IEEE: [docs/raport/Raport_IEEE_WaterQuality.docx](docs/raport/Raport_IEEE_WaterQuality.docx) (4 pagini). De completat: autorii, facultatea, e-mailurile din antet.
+- Ghidul de vorbit pe secțiuni: [docs/raport/PREZENTARE.md](docs/raport/PREZENTARE.md).
+- Demo-ul merge fără pasul 7. Înainte de prezentare: `docker compose up -d --build` (o dată, pentru detectorul nou), așteptat 2 minute, test cu `.\demo acid node1`.
+
+## Următorul pas: pasul 7, firmware ESP32 (opțional pentru demo)
 
 1. Proiect PlatformIO (Arduino) în `firmware/`.
 2. Același contract: `water/{node}/ph|turbidity|temperature` cu `{"value","ts","seq"}`, status + LWT, o citire la 5 s.
