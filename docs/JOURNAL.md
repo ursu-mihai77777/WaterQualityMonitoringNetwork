@@ -50,3 +50,13 @@ Ce s-a făcut și ce s-a verificat, în ordine cronologică. La fiecare intrare:
     - `scripts/security_check.py`: 19/19 (Python 3.13, care verifică strict certificatele X.509).
     - `demo acid` merge cap-coadă prin TLS.
     - Toate interogările din dashboard rulează fără erori, iar alerta de anomalie se declanșează.
+- **2026-12-13, pasul 6:** experimente și două detectoare noi.
+  - Scripturi noi în `experiments/` (`common.py`, `detection.py`, `live.py`, `edge_vs_cloud.py`, `cost.py`) și containerul `experiments` (profil Docker), cu același cod și același LiteRT ca edge-ai.
+  - edge-ai: poarta z pe alarmele autoencoderului și detectorul de senzor blocat; parametrii (g = 2.0, N = 4) aleși pe seed-urile de validare 101–103 și raportați pe seed-urile de test 1–5.
+  - Rezultate: F1 0.677 → 0.965; alarme false 15.9% → 0.1%; `stuck` 0% → 99% detectat; latență live 2 ms; trafic WAN −96%; ~68 µs de calcul pe citire.
+  - Verificări:
+    - Varianta finală calculată offline coincide 100% cu codul live.
+    - edge-ai reconstruit pornește cu `poarta z: 2.0, flatline: 4`.
+    - Toate interogările dashboard-ului rulează fără erori, iar timeline-ul arată rândul „senzor blocat”.
+    - Live, după `stuck` injectat pe node2, detectorul de senzor blocat a dat alarmă; `acid` a fost detectat fără alarme false după eveniment.
+  - Stack-ul a fost oprit în timpul injecțiilor live, așa că E3 are doar 116 citiri potrivite cu ground truth pentru detecție; latențele vin din 1000 de citiri. Se poate reface cu `live.py` după o rulare mai lungă.

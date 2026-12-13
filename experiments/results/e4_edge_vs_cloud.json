@@ -1,0 +1,155 @@
+{
+  "edge_ms": 2.0,
+  "profiles": [
+    {
+      "profil": "Fibră / ADSL",
+      "rtt_ms": 20,
+      "jitter_ms": 5,
+      "loss": 0.001,
+      "outage_frac": 0.0,
+      "outage_min": 0
+    },
+    {
+      "profil": "4G bun",
+      "rtt_ms": 50,
+      "jitter_ms": 15,
+      "loss": 0.005,
+      "outage_frac": 0.001,
+      "outage_min": 5
+    },
+    {
+      "profil": "4G rural",
+      "rtt_ms": 150,
+      "jitter_ms": 60,
+      "loss": 0.02,
+      "outage_frac": 0.01,
+      "outage_min": 10
+    },
+    {
+      "profil": "Satelit GEO",
+      "rtt_ms": 650,
+      "jitter_ms": 50,
+      "loss": 0.01,
+      "outage_frac": 0.005,
+      "outage_min": 5
+    },
+    {
+      "profil": "NB-IoT",
+      "rtt_ms": 1600,
+      "jitter_ms": 800,
+      "loss": 0.01,
+      "outage_frac": 0.01,
+      "outage_min": 10
+    }
+  ],
+  "sizes": {
+    "payload_citire_B": 47,
+    "payload_alarma_B": 119,
+    "payload_rezumat_B": 124,
+    "fir_citire_3_metrici_B": 829,
+    "fir_alarma_B": 349,
+    "fir_rezumat_B": 354,
+    "payload_util_3_metrici_B": 141,
+    "ping_zi_B": 293760.0
+  },
+  "latency": [
+    {
+      "arhitectură": "Edge (local)",
+      "median_ms": 2.0,
+      "p95_ms": 2.0,
+      "p99_ms": 2.0,
+      "peste_1s_%": 0.0,
+      "peste_60s_%": 0.0
+    },
+    {
+      "arhitectură": "Cloud – Fibră / ADSL",
+      "median_ms": 22.004606212358254,
+      "p95_ms": 27.880424219821638,
+      "p99_ms": 30.531339202987343,
+      "peste_1s_%": 0.0,
+      "peste_60s_%": 0.0
+    },
+    {
+      "arhitectură": "Cloud – 4G bun",
+      "median_ms": 52.146299794820834,
+      "p95_ms": 70.60576270072622,
+      "p99_ms": 237.86707916982593,
+      "peste_1s_%": 0.08800000000000001,
+      "peste_60s_%": 0.07100000000000001
+    },
+    {
+      "arhitectură": "Cloud – 4G rural",
+      "median_ms": 154.8950034271053,
+      "p95_ms": 279.8172056796126,
+      "p99_ms": 1023.2710866335351,
+      "peste_1s_%": 1.0115,
+      "peste_60s_%": 0.8630000000000001
+    },
+    {
+      "arhitectură": "Cloud – Satelit GEO",
+      "median_ms": 653.4813577553823,
+      "p95_ms": 721.1821629925532,
+      "p99_ms": 1978.1465143629412,
+      "peste_1s_%": 2.5020000000000002,
+      "peste_60s_%": 0.409
+    },
+    {
+      "arhitectură": "Cloud – NB-IoT",
+      "median_ms": 1630.840037579138,
+      "p95_ms": 2752.236036476855,
+      "p99_ms": 8158.777003256772,
+      "peste_1s_%": 88.178,
+      "peste_60s_%": 0.8995
+    }
+  ],
+  "traffic": [
+    {
+      "scenariu": "simulare (alarme 18% din citiri)",
+      "variantă": "Cloud: toate citirile brute",
+      "mesaje_zi": 51840,
+      "kb_zi": 13989.375,
+      "mb_luna": 409.844970703125,
+      "reducere_vs_cloud": 0.0
+    },
+    {
+      "scenariu": "simulare (alarme 18% din citiri)",
+      "variantă": "Edge: alarme + rezumat la 1 min",
+      "mesaje_zi": 4633,
+      "kb_zi": 1586.3574600000002,
+      "mb_luna": 46.47531621093751,
+      "reducere_vs_cloud": 0.8866026924004825
+    },
+    {
+      "scenariu": "simulare (alarme 18% din citiri)",
+      "variantă": "Edge: doar alarme",
+      "mesaje_zi": 3193,
+      "kb_zi": 1375.4199600000002,
+      "mb_luna": 40.29550664062501,
+      "reducere_vs_cloud": 0.9016811001206273
+    },
+    {
+      "scenariu": "realist (alarme 1% din citiri)",
+      "variantă": "Cloud: toate citirile brute",
+      "mesaje_zi": 51840,
+      "kb_zi": 13989.375,
+      "mb_luna": 409.844970703125,
+      "reducere_vs_cloud": 0.0
+    },
+    {
+      "scenariu": "realist (alarme 1% din citiri)",
+      "variantă": "Edge: alarme + rezumat la 1 min",
+      "mesaje_zi": 1612,
+      "kb_zi": 556.70625,
+      "mb_luna": 16.30975341796875,
+      "reducere_vs_cloud": 0.9602050663449939
+    },
+    {
+      "scenariu": "realist (alarme 1% din citiri)",
+      "variantă": "Edge: doar alarme",
+      "mesaje_zi": 172,
+      "kb_zi": 345.76875,
+      "mb_luna": 10.12994384765625,
+      "reducere_vs_cloud": 0.9752834740651387
+    }
+  ]
+}

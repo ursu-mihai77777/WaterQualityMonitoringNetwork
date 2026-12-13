@@ -97,6 +97,8 @@ services:
       MQTT_PASSWORD: ${MQTT_EDGE_PASSWORD}
       MODEL_DIR: /model
       EDGE_USE_AE: ${EDGE_USE_AE:-1}
+      EDGE_AE_GATE: ${EDGE_AE_GATE:-2.0}
+      EDGE_FLAT_N: ${EDGE_FLAT_N:-4}
     volumes:
       - ./model:/model:ro
       - ./certs:/certs:ro
@@ -141,6 +143,19 @@ services:
       - ./data:/data
       - ./certs:/certs:ro
     restart: unless-stopped
+
+  experiments:
+    build: ./experiments
+    container_name: wq-experiments
+    profiles: ["experiments"]
+    environment:
+      INFLUX_URL: http://influxdb:8086
+      INFLUXDB_TOKEN: ${INFLUXDB_TOKEN}
+      INFLUXDB_ORG: ${INFLUXDB_ORG}
+      INFLUXDB_BUCKET: ${INFLUXDB_BUCKET}
+    volumes:
+      - .:/repo
+    working_dir: /repo
 
 volumes:
   influx-data:

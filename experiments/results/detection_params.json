@@ -1,0 +1,19 @@
+{
+  "ae_gate": 2.0,
+  "flat_n": 4,
+  "val_seeds": [
+    101,
+    102,
+    103
+  ],
+  "test_seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "agreement_live_posthoc": 1.0,
+  "alarm_fraction": 0.18483200000000002,
+  "label_fraction": 0.19579999999999997
+}

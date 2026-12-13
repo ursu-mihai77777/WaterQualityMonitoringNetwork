@@ -1,0 +1,7 @@
+scenariu,variantă,mesaje_zi,kb_zi,mb_luna,reducere_vs_cloud
+simulare (alarme 18% din citiri),Cloud: toate citirile brute,51840,13989.375,409.844970703125,0.0
+simulare (alarme 18% din citiri),Edge: alarme + rezumat la 1 min,4633,1586.3574600000002,46.47531621093751,0.8866026924004825
+simulare (alarme 18% din citiri),Edge: doar alarme,3193,1375.4199600000002,40.29550664062501,0.9016811001206273
+realist (alarme 1% din citiri),Cloud: toate citirile brute,51840,13989.375,409.844970703125,0.0
+realist (alarme 1% din citiri),Edge: alarme + rezumat la 1 min,1612,556.70625,16.30975341796875,0.9602050663449939
+realist (alarme 1% din citiri),Edge: doar alarme,172,345.76875,10.12994384765625,0.9752834740651387

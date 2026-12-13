@@ -58,7 +58,8 @@ Fără argumente, `.\demo` afișează lista de comenzi.
 | 6 | `.\demo offline node1` | Stația devine OFFLINE, iar alerta „Stație offline” pornește. „Dacă o stație pierde curentul sau rețeaua, brokerul anunță singur (last will).” Apoi `.\demo online node1`. |
 | 7 | `python scripts/security_check.py` | „Comunicația e criptată TLS. Fiecare stație are parola ei și poate scrie doar pe topicurile ei. O stație compromisă nu poate trimite date în numele alteia și nu poate da alarme false.” Rezultat: 19/19. |
 | 8 | Opțional, în consolă: `docker compose logs -f edge-ai` | „Acesta e serviciul de pe gateway. Rulează modelul int8 de 10 KB, cu inferență în ~50 µs.” |
-| 9 | Deschizi `docs/EXPERIMENTS.md` | Rezultatele: precision, recall și F1 pe metodă și pe tip de eveniment. |
+| 9 | `.\demo stuck node1 15` | După ~15 s apare rândul „senzor blocat”. „Un senzor defect care rămâne pe aceeași valoare pare normal pentru praguri și pentru AI. L-am detectat separat: un senzor real are mereu zgomot.” |
+| 10 | Deschizi `docs/EXPERIMENTS.md` | Rezultatele: F1 de la 0.68 (combinația inițială) la 0.965 (finală), latență de 2 ms la edge, trafic cu 96% mai mic decât în cloud. |
 
 ## După prezentare
 
@@ -71,5 +72,5 @@ Fără argumente, `.\demo` afișează lista de comenzi.
 - **`demo` nu e recunoscut:** ești în alt folder. Rulează-l din folderul proiectului, cu `.\` în față.
 - **Graficele sunt goale:** rulează `docker compose ps`. Toate cele 7 containere trebuie să fie „Up”.
 - **Scorul AI lipsește:** nu au trecut încă primele 20 de citiri (~100 s) de la pornire.
-- **După un eveniment, AI-ul mai rămâne roșu ~100 s:** e o limitare cunoscută a modelului (fereastra de 20 de citiri). E descrisă în `docs/METHODOLOGY.md` și e bine s-o menționezi ca observație.
+- **Rândul AI nu se face roșu la fiecare eveniment:** e normal. O alarmă AI e acceptată doar dacă e confirmată de o abatere statistică (poarta z), ca să nu dea alarme false după eveniment. Salturile mari le prinde oricum EWMA. Vezi `docs/METHODOLOGY.md`.
 - **Portul e ocupat:** oprește alt Mosquitto sau altă Grafana pornită pe laptop.

@@ -1,0 +1,40 @@
+method,event,n,median_readings,p95_readings,max_readings,median_s_live,median_min_sim
+Praguri + EWMA,acid,155,0.0,0.0,0.0,0.0,0.0
+Praguri + EWMA,base,165,0.0,0.0,0.0,0.0,0.0
+Praguri + EWMA,hot,129,0.0,0.0,0.0,0.0,0.0
+Praguri + EWMA,mud,146,0.0,0.0,0.0,0.0,0.0
+Praguri + EWMA,slow_ph_drift,115,18.0,26.299999999999997,30.0,90.0,18.0
+Praguri + EWMA,spike,159,0.0,0.0,0.0,0.0,0.0
+Autoencoder (brut),acid,155,0.0,0.0,15.0,0.0,0.0
+Autoencoder (brut),base,165,0.0,0.0,0.0,0.0,0.0
+Autoencoder (brut),hot,129,0.0,0.0,0.0,0.0,0.0
+Autoencoder (brut),mud,146,0.0,0.0,3.0,0.0,0.0
+Autoencoder (brut),slow_ph_drift,149,3.0,4.0,5.0,15.0,3.0
+Autoencoder (brut),spike,159,0.0,0.0,0.0,0.0,0.0
+Autoencoder (brut),stuck,30,0.0,9.399999999999977,18.0,0.0,0.0
+OR inițial (EWMA + AE),acid,155,0.0,0.0,0.0,0.0,0.0
+OR inițial (EWMA + AE),base,165,0.0,0.0,0.0,0.0,0.0
+OR inițial (EWMA + AE),hot,129,0.0,0.0,0.0,0.0,0.0
+OR inițial (EWMA + AE),mud,146,0.0,0.0,0.0,0.0,0.0
+OR inițial (EWMA + AE),slow_ph_drift,149,3.0,4.0,5.0,15.0,3.0
+OR inițial (EWMA + AE),spike,159,0.0,0.0,0.0,0.0,0.0
+OR inițial (EWMA + AE),stuck,30,0.0,9.399999999999977,18.0,0.0,0.0
+Autoencoder + poartă z,acid,153,0.0,0.0,0.0,0.0,0.0
+Autoencoder + poartă z,base,165,0.0,0.0,0.0,0.0,0.0
+Autoencoder + poartă z,hot,129,0.0,0.0,0.0,0.0,0.0
+Autoencoder + poartă z,mud,146,0.0,0.0,3.0,0.0,0.0
+Autoencoder + poartă z,slow_ph_drift,142,3.0,5.0,14.0,15.0,3.0
+Autoencoder + poartă z,spike,159,0.0,0.0,0.0,0.0,0.0
+OR + poartă z,acid,155,0.0,0.0,0.0,0.0,0.0
+OR + poartă z,base,165,0.0,0.0,0.0,0.0,0.0
+OR + poartă z,hot,129,0.0,0.0,0.0,0.0,0.0
+OR + poartă z,mud,146,0.0,0.0,0.0,0.0,0.0
+OR + poartă z,slow_ph_drift,147,3.0,7.0,23.0,15.0,3.0
+OR + poartă z,spike,159,0.0,0.0,0.0,0.0,0.0
+Final: OR + poartă z + flatline,acid,155,0.0,0.0,0.0,0.0,0.0
+Final: OR + poartă z + flatline,base,165,0.0,0.0,0.0,0.0,0.0
+Final: OR + poartă z + flatline,hot,129,0.0,0.0,0.0,0.0,0.0
+Final: OR + poartă z + flatline,mud,146,0.0,0.0,0.0,0.0,0.0
+Final: OR + poartă z + flatline,slow_ph_drift,147,3.0,7.0,23.0,15.0,3.0
+Final: OR + poartă z + flatline,spike,159,0.0,0.0,0.0,0.0,0.0
+Final: OR + poartă z + flatline,stuck,137,3.0,3.0,3.0,15.0,3.0

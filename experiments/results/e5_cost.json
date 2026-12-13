@@ -1,0 +1,39 @@
+{
+  "n": 20000,
+  "backend_int8": "ai_edge_litert.interpreter",
+  "params": 4484,
+  "tflite_kb": 10.4921875,
+  "float_npz_kb": 19.380859375,
+  "rss_start_mb": 80.01171875,
+  "rss_after_baseline_mb": 80.01171875,
+  "rss_after_int8_mb": 89.4609375,
+  "rss_end_mb": 101.6953125,
+  "int8_vs_float_agreement": 0.9982,
+  "per_reading_us": 67.72760945132177,
+  "readings_per_s_core": 14765.027262902811,
+  "nodes_per_core_at_5s": 73825.13631451406,
+  "nodes_per_core_rpi_x10_slower": 7382.513631451407,
+  "timings": [
+    {
+      "componentă": "Praguri + EWMA (3 metrici)",
+      "median_us": 7.60000011723605,
+      "p95_us": 15.305000079024394,
+      "p99_us": 41.70000011072261,
+      "mean_us": 9.867844901191347
+    },
+    {
+      "componentă": "Autoencoder int8 (LiteRT)",
+      "median_us": 46.39999997380073,
+      "p95_us": 96.10000006432529,
+      "p99_us": 208.60299995092598,
+      "mean_us": 57.85976455013042
+    },
+    {
+      "componentă": "Autoencoder float (numpy)",
+      "median_us": 39.99999989900971,
+      "p95_us": 74.19999976718827,
+      "p99_us": 145.80600015051363,
+      "mean_us": 47.519719601928045
+    }
+  ]
+}

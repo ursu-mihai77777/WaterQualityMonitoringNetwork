@@ -35,3 +35,8 @@ Folosit în raport la secțiunile **Metodologie** și **Implementare**, unde se 
 | D27 | 2026-12-13 | Fișierul de parole Mosquitto se generează la pornire din `.env`, nu se ține în repo | Secretele rămân într-un singur loc (`.env`); hash-urile nu ajung în git |
 | D28 | 2026-12-13 | ACL bazat pe `%u` pentru noduri și utilizatori dedicați pentru edge-ai, Telegraf și admin | Un nod compromis nu poate impersona alt nod, nu poate genera alarme false și nu poate citi datele altora; principiul celui mai mic privilegiu |
 | D29 | 2026-12-13 | Comenzile `demo watch` și `demo status` înlocuiesc `mosquitto_sub` manual | Brokerul cere acum TLS și parolă; comenzile ascund detaliile de conectare |
+| D30 | 2026-12-13 | Poarta z pe alarmele autoencoderului (g = 2.0, `EDGE_AE_GATE`) | Elimină alarmele false din fereastra de revenire (83% → 0.6%) fără reantrenare; un singur parametru, calibrat pe validare |
+| D31 | 2026-12-13 | Detector flatline pentru senzor blocat (N = 4 valori identice, `EDGE_FLAT_N`) | `stuck` nu era prins de nicio metodă (0%); cu flatline e prins în 99% din cazuri, după 3 citiri |
+| D32 | 2026-12-13 | Calibrare pe seed-uri de validare (101–103), raportare pe seed-uri de test (1–5) | Evită alegerea parametrilor pe datele pe care raportăm |
+| D33 | 2026-12-13 | Experimentele rulează în containerul `experiments` (profil Docker), cu același cod și același runtime LiteRT ca edge-ai | Reproductibil pe orice laptop cu Docker; pe Windows nu există pachet LiteRT |
+| D34 | 2026-12-13 | Edge vs cloud evaluat prin simulare cu profile WAN documentate și trafic calculat din payload-urile reale | Nu avem o legătură WAN reală de testat; ipotezele sunt explicite și reproductibile |

@@ -47,7 +47,7 @@ class EdgeService:
         client.subscribe([(f"water/+/{m}", 1) for m in METRICS])
         client.publish(STATUS_TOPIC, "online", qos=1, retain=True)
         print(f"edge-ai conectat la {MQTT_HOST}:{MQTT_PORT} ({'tls' if MQTT_CA else 'fara tls'}), "
-              f"autoencoder: {self.detector.ae_backend}", flush=True)
+              f"{self.detector.describe()}", flush=True)
 
     def on_message(self, client, userdata, msg):
         try:

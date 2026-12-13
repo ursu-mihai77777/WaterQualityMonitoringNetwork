@@ -1,0 +1,43 @@
+method,event,events,detected,event_recall,reading_recall
+Praguri + EWMA,acid,155,155,1.0,1.0
+Praguri + EWMA,base,165,165,1.0,1.0
+Praguri + EWMA,hot,129,129,1.0,1.0
+Praguri + EWMA,mud,146,146,1.0,1.0
+Praguri + EWMA,slow_ph_drift,149,115,0.7718120805369127,0.3473645438246759
+Praguri + EWMA,spike,159,159,1.0,1.0
+Praguri + EWMA,stuck,138,0,0.0,0.0
+Autoencoder (brut),acid,155,155,1.0,0.6571259895922315
+Autoencoder (brut),base,165,165,1.0,0.668843157247549
+Autoencoder (brut),hot,129,129,1.0,0.685413102888804
+Autoencoder (brut),mud,146,146,1.0,0.9988644852831318
+Autoencoder (brut),slow_ph_drift,149,149,1.0,0.8986982593248299
+Autoencoder (brut),spike,159,159,1.0,1.0
+Autoencoder (brut),stuck,138,30,0.21739130434782608,0.0704044531400009
+OR inițial (EWMA + AE),acid,155,155,1.0,1.0
+OR inițial (EWMA + AE),base,165,165,1.0,1.0
+OR inițial (EWMA + AE),hot,129,129,1.0,1.0
+OR inițial (EWMA + AE),mud,146,146,1.0,1.0
+OR inițial (EWMA + AE),slow_ph_drift,149,149,1.0,0.8986982593248299
+OR inițial (EWMA + AE),spike,159,159,1.0,1.0
+OR inițial (EWMA + AE),stuck,138,30,0.21739130434782608,0.0704044531400009
+Autoencoder + poartă z,acid,155,153,0.9870967741935484,0.6413424810897626
+Autoencoder + poartă z,base,165,165,1.0,0.66235586929674
+Autoencoder + poartă z,hot,129,129,1.0,0.685413102888804
+Autoencoder + poartă z,mud,146,146,1.0,0.9869378455102347
+Autoencoder + poartă z,slow_ph_drift,149,142,0.9530201342281879,0.5309574384986668
+Autoencoder + poartă z,spike,159,159,1.0,1.0
+Autoencoder + poartă z,stuck,138,0,0.0,0.0
+OR + poartă z,acid,155,155,1.0,1.0
+OR + poartă z,base,165,165,1.0,1.0
+OR + poartă z,hot,129,129,1.0,1.0
+OR + poartă z,mud,146,146,1.0,1.0
+OR + poartă z,slow_ph_drift,149,147,0.9865771812080537,0.7281250537494712
+OR + poartă z,spike,159,159,1.0,1.0
+OR + poartă z,stuck,138,0,0.0,0.0
+Final: OR + poartă z + flatline,acid,155,155,1.0,1.0
+Final: OR + poartă z + flatline,base,165,165,1.0,1.0
+Final: OR + poartă z + flatline,hot,129,129,1.0,1.0
+Final: OR + poartă z + flatline,mud,146,146,1.0,1.0
+Final: OR + poartă z + flatline,slow_ph_drift,149,147,0.9865771812080537,0.728352326476744
+Final: OR + poartă z + flatline,spike,159,159,1.0,1.0
+Final: OR + poartă z + flatline,stuck,138,137,0.9927536231884058,0.8862153606049409

@@ -93,3 +93,15 @@ Local, `replay.py` cere `pip install numpy`. Fără `ai-edge-litert` (care nu ar
 Scriptul trimite câteva mesaje de test care nu sunt JSON. edge-ai și Telegraf le resping și scriu o linie de eroare în log, ceea ce e normal.
 
 **Certificate noi** (de exemplu pentru ESP32 cu IP-ul laptopului): pui în `.env` `CERT_EXTRA_SAN=IP:192.168.1.50`, ștergi folderul `certs/`, apoi rulezi `docker compose up -d --force-recreate`.
+
+## Pasul 6 — Experimente și detectoare noi
+
+| Verificare | Comandă | Rezultat așteptat |
+|---|---|---|
+| edge-ai pornește cu noii parametri | `docker compose up -d --build edge-ai`, apoi `docker logs wq-edge-ai` | `autoencoder: ai_edge_litert.interpreter, poarta z: 2.0, flatline: 4` |
+| Senzor blocat detectat live | `.\demo stuck node1 15` | După ~3 citiri (15 s), în „Cine a detectat și când” apare rândul `node1 · senzor blocat` roșu; în „Ultimele alarme” scrie „Senzor blocat” |
+| Fără alarme după eveniment | `.\demo acid node1 8`, apoi urmărești 2 minute | Alarmă pe durata evenimentului, apoi verde; înainte de pasul 6, AI mai rămânea roșu ~20 de citiri |
+| E1/E2 reproductibile | `docker compose --profile experiments run --rm experiments python experiments/detection.py` | `ales pe validare: poarta z = 2.0, flatline N = 4`, `cod live vs post-hoc: 100.000% acord`, F1 final 0.965 |
+| E5 | `... python experiments/cost.py` | AE int8 ~40–50 µs mediană, acord int8/float > 99.5% |
+| E3 | `... python experiments/live.py --start -1h` (stack pornit) | Latența mediană de câțiva ms, P/R live contra ground truth |
+| E4 | `... python experiments/edge_vs_cloud.py` | Tabele de latență și trafic în `experiments/results/edge_vs_cloud.md` |

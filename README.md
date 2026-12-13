@@ -112,9 +112,10 @@ Scrie fără MQTT `data/offline/raw_seed7.csv`, cu coloanele `node, seq, ts, ph,
 
 ## Serviciul edge-ai
 
-`edge-ai/` primește citirile, le aliniază pe `seq` și rulează două metode:
+`edge-ai/` primește citirile, le aliniază pe `seq` și rulează trei detectoare, iar decizia finală e OR între ele:
 - praguri + EWMA;
-- autoencoderul int8 din `model/`, prin LiteRT.
+- autoencoderul int8 din `model/`, prin LiteRT, cu poartă z (`EDGE_AE_GATE`, implicit 2.0);
+- senzor blocat: aceeași valoare de N ori la rând (`EDGE_FLAT_N`, implicit 4).
 
 Pentru fiecare citire publică scorul. La anomalie publică în plus o alarmă. Logurile se văd cu:
 
@@ -156,6 +157,18 @@ Reantrenare: deschizi `train_autoencoder.ipynb` în Colab, încarci `node_model.
 
 Pentru modelul `.tflite` int8 la inferență instalezi `pip install ai-edge-litert`. Fără el, `edge_model.py` folosește automat greutățile float din `.npz`.
 
+## Experimente
+
+Rulează în containerul `experiments`, cu același cod și același runtime LiteRT ca edge-ai. Rezultatele ajung în `experiments/results/`, figurile în `docs/figures/`, rezumatul în [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
+
+```bash
+docker compose --profile experiments build experiments
+docker compose --profile experiments run --rm experiments python experiments/detection.py      # E1, E2 (~1 min)
+docker compose --profile experiments run --rm experiments python experiments/cost.py           # E5
+docker compose --profile experiments run --rm experiments python experiments/live.py --start -1h   # E3, stack-ul pornit
+docker compose --profile experiments run --rm experiments python experiments/edge_vs_cloud.py  # E4, după E1 și E3
+```
+
 ## Verificare
 
 - Mesajele MQTT: `.\demo watch`
@@ -181,6 +194,7 @@ telegraf/            MQTT -> InfluxDB
 grafana/             datasource și dashboard provizionate
 simulator/           noduri virtuale (node_model, simulator), generator de date pentru antrenare
 edge-ai/             detecția la edge: baseline, edge_model, detector, service, replay
+experiments/         scripturile experimentelor E1–E5 și rezultatele lor (results/)
 data/                ground truth și date generate (nu intră în git)
 model/               autoencoderul antrenat și rezultatele lui
 ```

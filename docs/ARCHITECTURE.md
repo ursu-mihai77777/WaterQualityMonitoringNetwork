@@ -24,7 +24,7 @@ Principiul de bază: nodul virtual se comportă exact ca un ESP32, cu aceleași 
 | `wq-telegraf` | telegraf:1.32 | – | MQTT → InfluxDB |
 | `wq-influxdb` | influxdb:2.7 | 8086 | Baza de date pentru serii de timp |
 | `wq-grafana` | grafana/grafana:11.3.0 | 3000 | Dashboard și alerte |
-| `wq-edge-ai` | build din `edge-ai/` | – | Detecția anomaliilor la edge (EWMA + autoencoder int8 prin LiteRT); modelul e montat din `model/` |
+| `wq-edge-ai` | build din `edge-ai/` | – | Detecția anomaliilor la edge (EWMA + autoencoder int8 prin LiteRT cu poartă z + senzor blocat); modelul e montat din `model/` |
 
 Pe gateway-ul final (Raspberry Pi) rulează aceleași containere, mai puțin nodurile virtuale, care sunt înlocuite de ESP32.
 
@@ -35,8 +35,8 @@ Pe gateway-ul final (Raspberry Pi) rulează aceleași containere, mai puțin nod
 | `water/{node}/ph` | `{"value": 7.21, "ts": <epoch ms>, "seq": <int>}` | 1 | nu |
 | `water/{node}/turbidity` | idem, în NTU | 1 | nu |
 | `water/{node}/temperature` | idem, în °C | 1 | nu |
-| `water/{node}/anomaly` | publicat de edge-ai **doar la anomalie**: `{"seq","ts","edge_ts","latency_ms","anomaly":1,"methods":"ewma,ae","metrics":"ph","ae_score"}` | 1 | nu |
-| `water/{node}/score` | publicat de edge-ai la **fiecare citire**: deciziile `ewma`/`ae`/`anomaly`, `ae_score`, `z_ph`, `z_temperature`, `z_turbidity`, `methods`, `metrics`, `baseline_us`, `ae_us`, `latency_ms`, `transport_ms` | 0 | nu |
+| `water/{node}/anomaly` | publicat de edge-ai **doar la anomalie**: `{"seq","ts","edge_ts","latency_ms","anomaly":1,"methods":"ewma,ae,flat","metrics":"ph","ae_score"}` | 1 | nu |
+| `water/{node}/score` | publicat de edge-ai la **fiecare citire**: deciziile `ewma`/`ae`/`ae_raw`/`flat`/`anomaly`, `ae_score`, `z_max`, `z_ph`, `z_temperature`, `z_turbidity`, `methods`, `metrics`, `baseline_us`, `ae_us`, `latency_ms`, `transport_ms` | 0 | nu |
 | `edge/status` | `online` / `offline` (last will al edge-ai) | 1 | da |
 | `sim/{node}/inject` | **doar în simulare**: comandă de demo, de exemplu `acid` sau `acid:10` (eveniment:durată) sau `stop`. Firmware-ul ESP32 nu are acest topic. | 1 | nu |
 | `water/{node}/status` | `online` / `offline` (LWT) | 1 | da |
@@ -85,7 +85,8 @@ water/+/temperature ─┼─> aliniere pe (node, seq) ─> EdgeDetector ─┬�
 water/+/turbidity ─┘     timeout 15 s pentru grupuri incomplete     └─> water/{node}/anomaly (doar alarme)
 ```
 
-- `detector.py` (`EdgeDetector`) nu știe de MQTT. Același cod rulează live (`service.py`) și offline (`replay.py`), deci experimentele măsoară exact ce rulează pe gateway.
+- `detector.py` (`EdgeDetector`) combină trei detectoare prin OR: praguri + EWMA, autoencoderul (acceptat doar dacă max |z| ≥ `EDGE_AE_GATE`, implicit 2.0) și senzor blocat (`EDGE_FLAT_N` = 4 valori identice). `ae_raw` păstrează decizia autoencoderului fără poartă, pentru comparație.
+- `detector.py` nu știe de MQTT. Același cod rulează live (`service.py`) și offline (`replay.py`), deci experimentele măsoară exact ce rulează pe gateway.
 - Clientul MQTT are `client_id=edge-ai` și `clean_session=false`, cu QoS 1 pe citiri. Dacă edge-ai repornește, brokerul îi păstrează mesajele.
 - Dacă `seq` unui nod scade cu mai mult de 10 (nodul a repornit), starea acelui nod se resetează: EWMA și fereastra autoencoderului.
 - `water/{node}/anomaly` conține doar alarmele. Ar fi singurul flux trimis spre cloud, de unde și economia de trafic față de varianta cu tot fluxul brut în cloud.
@@ -99,7 +100,7 @@ Dashboard-ul e provizionat din `grafana/dashboards/water-quality.json`, iar aler
 | Stare sistem | Stații ONLINE/OFFLINE; gateway edge-ai; calitatea apei acum (OK/ALARMĂ în ultimele 30 s); citiri anomale în interval | `status`, `edge_status`, `score`, `anomaly` |
 | Valori curente | Gauge pentru pH, temperatură și turbiditate, cu zone verde, portocaliu și roșu | `reading` |
 | Evoluție | Grafice pentru pH, temperatură și turbiditate, cu **benzi roșii** acolo unde edge-ai a semnalat mărimea respectivă; scorul AI pe scară logaritmică, cu pragul 1 | `reading`, `score` |
-| Detecții la edge | Timeline pe stație și metodă (EWMA vs AI); tabel cu ultimele alarme; alertele active | `score`, `anomaly`, Grafana alerting |
+| Detecții la edge | Timeline pe stație și metodă (EWMA, AI, senzor blocat); tabel cu ultimele alarme; alertele active | `score`, `anomaly`, Grafana alerting |
 | Diagnoză edge | Latența senzor → decizie; timpul de inferență (AI int8 vs EWMA); z-score-urile EWMA | `score` |
 
 - Variabila **Stație** (`node`) filtrează tot dashboard-ul. Valorile vin automat din InfluxDB.

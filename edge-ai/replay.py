@@ -23,10 +23,13 @@ def main():
     ap.add_argument("--model-dir", default=DEFAULT_MODEL_DIR)
     ap.add_argument("--no-ae", action="store_true")
     ap.add_argument("--ae-backend", default=None)
+    ap.add_argument("--ae-gate", type=float, default=2.0)
+    ap.add_argument("--flat-n", type=int, default=4)
     args = ap.parse_args()
 
-    det = EdgeDetector(args.model_dir, use_ae=not args.no_ae, ae_backend=args.ae_backend)
-    print(f"autoencoder: {det.ae_backend}")
+    det = EdgeDetector(args.model_dir, use_ae=not args.no_ae, ae_backend=args.ae_backend,
+                       ae_gate=args.ae_gate, flat_n=args.flat_n)
+    print(det.describe())
 
     counts = defaultdict(lambda: [0, 0, 0, 0])
     per_event = defaultdict(lambda: defaultdict(lambda: [0, 0]))
@@ -41,7 +44,7 @@ def main():
             values = {m: float(row[m]) for m in METRICS}
             res = det.process(row["node"], int(row["seq"]), int(row["ts"]), values)
             label, event = int(row["label"]), row["event"]
-            for method in ("ewma", "ae", "anomaly"):
+            for method in ("ewma", "ae_raw", "ae", "flat", "anomaly"):
                 pred = res[method]
                 c = counts[method]
                 c[0 if pred and label else 1 if pred and not label else 2 if label else 3] += 1
@@ -56,7 +59,7 @@ def main():
     if out_f:
         out_f.close()
 
-    names = {"ewma": "Praguri + EWMA", "ae": "Autoencoder", "anomaly": "Combinat (OR)"}
+    names = {"ewma": "Praguri + EWMA", "ae_raw": "AE brut", "ae": "AE cu poarta", "flat": "Flatline", "anomaly": "Final (OR)"}
     print(f"{'metoda':<16}{'P':>7}{'R':>7}{'F1':>7}{'FPR':>8}")
     for method, (tp, fp, fn, tn) in counts.items():
         p, r, f1 = prf(tp, fp, fn)
