@@ -1,4 +1,9 @@
-
+# Water Quality Monitoring Network - backend (Pasul 0)
+# Porneste totul cu:  docker compose up -d
+#
+#   Mosquitto  -> localhost:1883   (broker MQTT)
+#   InfluxDB   -> http://localhost:8086   (user: admin / parola: admin12345)
+#   Grafana    -> http://localhost:3000   (user: admin / parola: admin)
 
 services:
   mosquitto:

@@ -1,0 +1,19 @@
+{
+  "window": 20,
+  "features": [
+    "ph",
+    "temp",
+    "ntu"
+  ],
+  "std": [
+    0.019620895385742188,
+    0.055727653205394745,
+    0.29174306988716125
+  ],
+  "normalization": "window_mean_centered / std",
+  "threshold": 1.2418811321258545,
+  "threshold_float": 1.2244031429290771,
+  "tflite_file": "wq_autoencoder_int8.tflite",
+  "float_weights_file": "wq_autoencoder_float.npz",
+  "step_seconds": 60
+}

@@ -1,4 +1,28 @@
+"""
+Simulator de noduri senzor pentru Water Quality Monitoring Network (Pasul 0).
 
+Fiecare nod virtual:
+  - genereaza pH, temperatura si turbiditate realiste (ciclu zi/noapte, zgomot, drift lent);
+  - injecteaza din cand in cand anomalii (acid, baza, noroi, apa calda, drift lent de pH);
+  - ruleaza local detectorul "edge" (praguri fixe + EWMA cu adaptare la drift),
+    exact logica pe care o vei porta mai tarziu pe ESP32;
+  - publica JSON pe MQTT:  water/<nod>/telemetry
+  - salveaza totul in CSV (cu eticheta reala "label"), util pentru antrenarea modelului TinyML.
+
+Rulare:
+    pip install -r requirements.txt
+    python simulator.py                       # 2 noduri, o citire la 2 s
+    python simulator.py --nodes 3 --interval 1
+    python simulator.py --speed 60            # timp accelerat (1 s real = 60 s simulat)
+    python simulator.py --no-model            # doar baseline (praguri + EWMA)
+
+Daca exista ../model/model_config.json, fiecare nod ruleaza si autoencoderul TinyML
+(edge_model.py). Mesajul MQTT contine atunci:
+    anomaly_ewma  - decizia pragurilor + EWMA
+    anomaly_ml    - decizia autoencoderului
+    ml_score      - eroare / prag  (>1 = anomalie)
+    anomaly       - decizia finala a nodului = anomaly_ewma OR anomaly_ml
+"""
 
 import argparse
 import csv
@@ -13,12 +37,15 @@ from datetime import datetime, timezone
 import paho.mqtt.client as mqtt
 
 
+# ---------------------------------------------------------------------------
+# Detectorul edge: praguri fixe + EWMA (medie si varianta exponentiala)
+# ---------------------------------------------------------------------------
 @dataclass
 class EwmaDetector:
-    alpha: float = 0.05        
-    k: float = 4.0             
-    warmup: int = 20           
-    min_std: float = 0.05      
+    alpha: float = 0.05        # cat de repede urmareste baseline-ul (drift lent)
+    k: float = 4.0             # cate deviatii standard inseamna anomalie
+    warmup: int = 20           # nr. de citiri inainte sa decida
+    min_std: float = 0.05      # prag minim de std (evita alarme din zgomot foarte mic)
     mean: float | None = None
     var: float = 0.0
     n: int = 0
@@ -47,16 +74,18 @@ LIMITS = {
 }
 
 
-
+# ---------------------------------------------------------------------------
+# Nod senzor virtual
+# ---------------------------------------------------------------------------
 @dataclass
 class VirtualNode:
     name: str
     base_ph: float
     base_temp: float
     base_ntu: float
-    ph_drift: float = 0.0                
-    event: str | None = None              
-    event_left: int = 0                  
+    ph_drift: float = 0.0                 # drift lent al sondei (deriva normala)
+    event: str | None = None              # anomalia activa
+    event_left: int = 0                   # cate citiri mai dureaza
     event_progress: int = 0
     detectors: dict = field(default_factory=lambda: {
         "ph": EwmaDetector(min_std=0.05),
@@ -128,7 +157,9 @@ def main():
     ap.add_argument("--interval", type=float, default=2.0, help="secunde reale intre citiri")
     ap.add_argument("--speed", type=float, default=30.0, help="factor de accelerare a timpului simulat")
     ap.add_argument("--anomaly-prob", type=float, default=0.01, help="probabilitatea de a porni o anomalie la fiecare citire")
-    ap.add_argument("--csv", default="data/simulated_readings.csv")
+    ap.add_argument("--csv", default="data/live_readings.csv")
+    ap.add_argument("--model-dir", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "model"))
+    ap.add_argument("--no-model", action="store_true", help="nu rula autoencoderul")
     ap.add_argument("--seed", type=int, default=None)
     args = ap.parse_args()
 
@@ -145,18 +176,27 @@ def main():
         for i in range(args.nodes)
     ]
 
+    ml = None
+    if not args.no_model and os.path.exists(os.path.join(args.model_dir, "model_config.json")):
+        from edge_model import EdgeAnomalyModel
+        ml = EdgeAnomalyModel(args.model_dir)
+        print(f"Autoencoder TinyML incarcat ({ml.backend}), fereastra = {ml.window} citiri")
+    else:
+        print("Fara model TinyML - doar praguri + EWMA")
+
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="wq-simulator")
     client.connect(args.host, args.port, keepalive=60)
     client.loop_start()
-    
+    print(f"Conectat la MQTT {args.host}:{args.port}. Ctrl+C pentru oprire.")
 
     os.makedirs(os.path.dirname(args.csv) or ".", exist_ok=True)
     new_file = not os.path.exists(args.csv)
     f = open(args.csv, "a", newline="")
     writer = csv.writer(f)
     if new_file:
-        writer.writerow(["timestamp", "node", "ph", "temp", "ntu", "anomaly",
-                         "anomaly_ph", "anomaly_temp", "anomaly_ntu", "label", "event"])
+        writer.writerow(["timestamp", "node", "ph", "temp", "ntu", "anomaly", "anomaly_ewma",
+                         "anomaly_ml", "ml_score", "anomaly_ph", "anomaly_temp", "anomaly_ntu",
+                         "label", "event"])
 
     sim_t = time.time()
     try:
@@ -165,16 +205,28 @@ def main():
             for node in nodes:
                 node.maybe_start_event(args.anomaly_prob)
                 r = node.read(sim_t)
+                r["anomaly_ewma"] = r["anomaly"]
+                score, ml_flag = (None, 0)
+                if ml is not None:
+                    score, ml_flag = ml.update(node.name, r["ph"], r["temp"], r["ntu"])
+                r["anomaly_ml"] = ml_flag
+                r["anomaly"] = int(r["anomaly_ewma"] or ml_flag)
                 payload = {k: v for k, v in r.items() if k != "event"}
+                if score is not None:
+                    payload["ml_score"] = round(score, 3)
                 client.publish(f"water/{node.name}/telemetry", json.dumps(payload))
 
                 ts = datetime.now(timezone.utc).isoformat()
                 writer.writerow([ts, node.name, r["ph"], r["temp"], r["ntu"], r["anomaly"],
+                                 r["anomaly_ewma"], r["anomaly_ml"],
+                                 "" if score is None else round(score, 3),
                                  r["anomaly_ph"], r["anomaly_temp"], r["anomaly_ntu"],
                                  r["label"], r["event"]])
-                mark = "  <-- ANOMALIE" if r["anomaly"] else ""
+                who = [n for n, f in (("EWMA", r["anomaly_ewma"]), ("ML", r["anomaly_ml"])) if f]
+                mark = f"  <-- ANOMALIE ({'+'.join(who)})" if who else ""
+                sc = "  ml=--  " if score is None else f"  ml={score:5.2f}"
                 print(f"{node.name}: pH={r['ph']:.2f}  T={r['temp']:.1f}°C  "
-                      f"NTU={r['ntu']:.1f}  [{r['event']}]{mark}")
+                      f"NTU={r['ntu']:5.1f}{sc}  [{r['event']}]{mark}")
             f.flush()
             time.sleep(args.interval)
     except KeyboardInterrupt:
