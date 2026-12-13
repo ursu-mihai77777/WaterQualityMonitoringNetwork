@@ -52,6 +52,8 @@ Principiul de bază: nodul virtual se comportă exact ca un ESP32, cu aceleași 
 
 Docker Compose cu Mosquitto 2 (1883, acces anonim), InfluxDB 2.7, Telegraf 1.32 și Grafana 11.3 cu dashboard provizionat. `simulator.py` simulează 2 noduri, publică un JSON comun pe `water/{node}/telemetry` și face singur detecția (praguri + EWMA). Ground truth-ul (`label`) era trimis pe MQTT.
 
+**Contribuția colegului din 2026-12-13** (commit `7a607b8`): un autoencoder TinyML antrenat și cuantizat int8, în `model/`, cu notebook, `model_data.h` pentru ESP32, metrici și grafice. Mai aduce `simulator/edge_model.py` (inferență cu LiteRT, tflite_runtime sau TensorFlow, plus o variantă numpy) și `simulator/generate_dataset.py` (generator offline de train/test). Simulatorul rulează acum EWMA și autoencoderul și publică `anomaly_ewma`, `anomaly_ml`, `ml_score` și `anomaly` (OR între cele două).
+
 ## 4. Decizii
 
 | # | Data | Decizie | Motiv |
@@ -64,6 +66,8 @@ Docker Compose cu Mosquitto 2 (1883, acces anonim), InfluxDB 2.7, Telegraf 1.32 
 | D6 | 2026-12-07 | Ground truth-ul se salvează local, în `data/ground_truth/`, nu se trimite pe MQTT | Un senzor real nu își cunoaște eticheta |
 | D7 | 2026-12-07 | Lucrul se face direct pe `main`, fără push fără acord | Decizie de echipă |
 | D8 | 2026-12-07 | Autoencoderul se antrenează cu TensorFlow, iar inferența la edge folosește doar runtime-ul LiteRT | Runtime ușor, disponibil pe arm64 (Raspberry Pi) |
+| D9 | 2026-12-13 | Păstrăm modelul colegului (`model/`) și îl reutilizăm în serviciul edge-ai la pasul 3 | E deja antrenat, cuantizat și evaluat; nu refacem munca |
+| D10 | 2026-12-13 | Artefactele mici ale modelului (`model/*.tflite`, `*.npz`) intră în git; datele generate nu | Modelul trebuie să fie disponibil imediat după clonare, iar datele se regenerează determinist |
 
 ## 5. Stare curentă
 
@@ -71,7 +75,7 @@ Docker Compose cu Mosquitto 2 (1883, acces anonim), InfluxDB 2.7, Telegraf 1.32 
 |---|---|---|
 | 1 | Restructurare: README, PROJECT.md, `.env`, CSV scos din git | gata (2026-12-07) |
 | 2 | Nod virtual: date brute pe topicuri separate, status + LWT, ground truth separat | urmează |
-| 3 | Serviciul edge-ai: baseline + autoencoder TFLite | planificat |
+| 3 | Serviciul edge-ai: baseline + autoencoder TFLite | parțial: modelul e antrenat (coleg), lipsește serviciul separat |
 | 4 | Telegraf pe topicurile noi; Grafana cu `node`, status, anomalii, alerte | planificat |
 | 5 | TLS 8883 + autentificare + ACL | planificat |
 | 6 | Experimente: P/R/F1, latență, edge vs cloud | planificat |
@@ -84,6 +88,7 @@ Docker Compose cu Mosquitto 2 (1883, acces anonim), InfluxDB 2.7, Telegraf 1.32 
 ### Jurnal
 
 - **2026-12-07, pasul 1:** am mutat secretele (token InfluxDB, parole InfluxDB și Grafana) din compose, Telegraf și datasource-ul Grafana în `.env`, prin substituție `${VAR}`. Am adăugat `.gitignore` și `.env.example`, am scos `simulated_readings.csv` din git, am curățat comentariile din cod și am scris README-ul și acest document.
+- **2026-12-13, merge și curățenie:** am integrat commit-ul colegului. La conflictul din `docker-compose.yml` am păstrat varianta cu `.env`. Am șters duplicatele copiate din greșeală (`simulator/model`, `simulator/simulator`, `simulator/grafana`, `simulator/telegraf`, `simulator/mosquitto`, `simulator/docker-compose.yml`, care conținea și secrete în clar). Am scos din git `__pycache__` și `live_readings.csv`. Am mutat conținutul din `simulator/README.md` în README-ul principal și aici. Am verificat că modelul se încarcă (varianta numpy) și că generatorul de date rulează.
 
 ## 6. Metodologie Edge/AI
 
@@ -91,12 +96,39 @@ Se completează la pasul 3.
 
 - **Evenimente simulate:** `acid` (pH −1.8), `base` (pH +1.4), `mud` (+60 NTU), `hot` (+8 °C), `slow_ph_drift` (pH scade cu 0.04 la fiecare citire). Fiecare durează 15–40 de citiri.
 - **Baseline:** praguri absolute (pH 6.5–8.5, T 2–30 °C, NTU 0–50) plus EWMA pe fiecare mărime (α = 0.05, k = 4σ, warm-up de 20 de citiri). Baseline-ul nu se actualizează cu valorile marcate ca anomalii.
-- **Autoencoder:** se definește la pasul 3.
+- **Autoencoder (coleg):** intrarea e o fereastră glisantă de 20 de citiri × 3 mărimi (pH, T, NTU). Fiecare fereastră e centrată pe media ei și împărțită la deviația standard de la antrenare, ca modelul să învețe forma semnalului (salturi, pante, zgomot), nu nivelul absolut, care diferă de la un râu la altul. Rețeaua e dense, cu 4484 de parametri și 10.5 KB în int8. E antrenată doar pe date normale. Scorul este eroarea de reconstrucție (MSE) împărțită la prag, iar peste 1 înseamnă anomalie. Pragul e 1.242 pentru int8 și 1.224 pentru float.
+- **Limitare cunoscută:** după ce se termină o anomalie, autoencoderul mai semnalează încă ~20 de citiri, cât timp saltul înapoi e în fereastră.
 
 ## 7. Date
 
-Se completează la pasul 2: generator, seed-uri, volume de date, împărțirea train/test.
+- `simulator/generate_dataset.py` generează offline: train cu 10 noduri × 5000 de pași (seed 1) și test cu 5 noduri nevăzute × 5000 de pași (seed 2). Pasul simulat e de 60 s, iar probabilitatea de a începe o anomalie e 0.01 la fiecare pas.
+- Fiecare nod are un nivel de bază diferit: pH 6.9–7.8, T 10–24 °C, NTU 1–10.
+- Se completează la pasul 2, cu noul format bazat pe `seq`.
 
 ## 8. Experimente și rezultate
 
-Se completează la pasul 6.
+### 8.1 Rezultate preliminare (coleg, `model/results.json`, setul de test offline)
+
+| Metodă | Precision | Recall | F1 | Rata alarmelor false |
+|---|---|---|---|---|
+| Praguri + EWMA | 1.000 | 0.875 | 0.933 | 0.0% |
+| Autoencoder (float) | 0.987 | 0.787 | 0.876 | 0.3% |
+| Combinat (OR) | 0.990 | 0.981 | 0.985 | 0.3% |
+
+F1 pentru autoencoderul int8 este 0.875, practic fără pierdere față de varianta float.
+
+Recall pe tip de eveniment:
+
+| Eveniment | EWMA | Autoencoder | Combinat |
+|---|---|---|---|
+| acid | 1.000 | 0.682 | 1.000 |
+| base | 1.000 | 0.699 | 1.000 |
+| hot | 1.000 | 0.666 | 1.000 |
+| mud | 1.000 | 1.000 | 1.000 |
+| slow_ph_drift | 0.385 | 0.905 | 0.905 |
+
+Pe scurt: EWMA prinde salturile bruște, iar autoencoderul prinde drift-ul lent. Cele două se completează.
+
+### 8.2 Experimentele finale
+
+Se completează la pasul 6, cu P/R/F1 pe evenimente, latența de detecție și comparația edge vs cloud.

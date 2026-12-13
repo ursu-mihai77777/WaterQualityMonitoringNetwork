@@ -1,16 +1,3 @@
-"""
-edge_model.py - partea "TinyML" a nodului, folosita de simulator (si de notebook-ul de antrenare).
-
-Ce face:
-  - tine o fereastra glisanta cu ultimele WINDOW citiri (pH, temp, NTU) pentru fiecare nod;
-  - centreaza fereastra pe media ei si o scaleaza cu deviatia de la antrenare (model_config.json);
-  - o trece prin autoencoder (TFLite int8 - exact fisierul care va ajunge pe ESP32);
-  - scor = eroarea de reconstructie / prag   ->   scor > 1  inseamna ANOMALIE.
-
-Daca nu exista un interpretor TFLite instalat (ex. pe Windows fara TensorFlow),
-foloseste automat o implementare numpy a aceluiasi model (greutatile float din .npz).
-"""
-
 import json
 import os
 import warnings
@@ -25,7 +12,6 @@ FEATURES = ["ph", "temp", "ntu"]
 
 
 def make_windows(df_values: np.ndarray, window: int) -> np.ndarray:
-    """(N, F) -> (N - window + 1, window * F), fiecare rand = fereastra aplatizata."""
     n, f = df_values.shape
     if n < window:
         return np.empty((0, window * f), dtype=np.float32)
@@ -34,12 +20,6 @@ def make_windows(df_values: np.ndarray, window: int) -> np.ndarray:
 
 
 def normalize_windows(windows: np.ndarray, std: np.ndarray) -> np.ndarray:
-    """
-    windows: (N, window, F) sau (N, window*F) valori brute.
-    Fiecare fereastra e centrata pe propria medie (modelul invata FORMA semnalului:
-    salturi, pante, zgomot anormal - nu nivelul absolut, care difera de la rau la rau),
-    apoi impartita la deviatia standard de la antrenare.
-    """
     f = len(std)
     z = windows.reshape(len(windows), -1, f)
     z = (z - z.mean(axis=1, keepdims=True)) / std
@@ -47,7 +27,6 @@ def normalize_windows(windows: np.ndarray, std: np.ndarray) -> np.ndarray:
 
 
 def _load_interpreter(path):
-    """Incearca pe rand: ai_edge_litert, tflite_runtime, tensorflow."""
     for mod, attr in (("ai_edge_litert.interpreter", "Interpreter"),
                       ("tflite_runtime.interpreter", "Interpreter")):
         try:
@@ -82,7 +61,6 @@ class EdgeAnomalyModel:
             self.layers = [(w[f"W{i}"], w[f"b{i}"]) for i in range(len(w.files) // 2)]
             self.backend = "numpy (fallback float)"
 
-    # --- inferenta pe o fereastra deja normalizata (shape: [window*F]) ---
     def _reconstruct(self, x: np.ndarray) -> np.ndarray:
         if self.interpreter is None:
             h = x[None, :]
@@ -104,14 +82,12 @@ class EdgeAnomalyModel:
         return y[0]
 
     def score_window(self, raw_window: np.ndarray) -> float:
-        """raw_window: (window, F) valori brute. Intoarce eroare/prag (>1 = anomalie)."""
         x = normalize_windows(raw_window[None, ...], self.std)[0]
         rec = self._reconstruct(x)
         err = float(np.mean((x - rec) ** 2))
         return err / self.threshold
 
     def update(self, node: str, ph: float, temp: float, ntu: float):
-        """Adauga o citire; intoarce (scor, anomalie) sau (None, 0) cat timp fereastra nu e plina."""
         buf = self.buffers.setdefault(node, deque(maxlen=self.window))
         buf.append((ph, temp, ntu))
         if len(buf) < self.window:

@@ -1,14 +1,3 @@
-"""
-Genereaza rapid (offline, fara MQTT) un set de date etichetat pentru antrenarea modelului.
-
-    python generate_dataset.py                       # -> data/train.csv si data/test.csv
-    python generate_dataset.py --nodes 12 --steps 6000
-
-Fiecare nod are alt pH/temperatura/turbiditate de baza, ca modelul sa nu invete un singur rau.
-Pasul de timp simulat = 60 s (la fel ca simulatorul live cu --interval 2 --speed 30).
-Coloana "ewma_anomaly" = decizia detectorului de baza, pentru comparatie.
-"""
-
 import argparse
 import csv
 import os
