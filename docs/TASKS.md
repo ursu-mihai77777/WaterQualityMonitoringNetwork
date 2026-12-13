@@ -8,7 +8,7 @@
 | T2 | Autoencoder TinyML: antrenare, cuantizare int8, rezultate | 3 | Mihai | gata | `model/`, `edge-ai/edge_model.py` |
 | T3 | Nod virtual ESP32: topicuri, status, last will, ground truth | 2 | Darius | gata | `simulator/` |
 | T4 | Serviciul `edge-ai`: EWMA + autoencoder, publicare anomalii | 3 | Darius | gata | `edge-ai/`, `docker-compose.yml` |
-| T5 | Telegraf + Grafana: variabila `node`, status, timeline, alerte | 4 | | liber | `telegraf/`, `grafana/` |
+| T5 | Telegraf + Grafana: variabila `node`, status, timeline, alerte, mod demo | 4 | Darius | gata | `telegraf/`, `grafana/`, `demo.cmd`, `demo.sh` |
 | T6 | TLS + autentificare + ACL în Mosquitto | 5 | | liber | `mosquitto/`, `certs/`, `.env` |
 | T7 | Experimente: P/R/F1, latență, edge vs cloud | 6 | | liber | `experiments/`, `docs/EXPERIMENTS.md` |
 | T8 | Firmware ESP32 (PlatformIO) | 7 | | liber | `firmware/` |

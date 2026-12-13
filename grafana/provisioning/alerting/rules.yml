@@ -1,0 +1,143 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: water-quality
+    folder: Water Quality
+    interval: 10s
+    rules:
+      - uid: wq-anomaly
+        title: Anomalie calitatea apei
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 60
+              to: 0
+            datasourceUid: influxdb-water
+            model:
+              refId: A
+              query: |-
+                from(bucket: "water")
+                  |> range(start: -30s)
+                  |> filter(fn: (r) => r._measurement == "score" and r._field == "anomaly")
+                  |> group(columns: ["node"])
+                  |> max()
+                  |> keep(columns: ["_time", "_value", "node"])
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0.5
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          severity: critical
+        annotations:
+          summary: Anomalie detectata la edge pe {{ $labels.node }}
+          description: Serviciul edge-ai a publicat o alarma pe water/{{ $labels.node }}/anomaly in ultimele 30 de secunde.
+        isPaused: false
+
+      - uid: wq-node-offline
+        title: Statie offline
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: influxdb-water
+            model:
+              refId: A
+              query: |-
+                from(bucket: "water")
+                  |> range(start: -30d)
+                  |> filter(fn: (r) => r._measurement == "status" and r._field == "value")
+                  |> last()
+                  |> map(fn: (r) => ({_time: r._time, node: r.node, _value: if r._value == "offline" then 1.0 else 0.0}))
+                  |> group(columns: ["node"])
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0.5
+        noDataState: OK
+        execErrState: Error
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: Statia {{ $labels.node }} este offline
+          description: Nodul nu mai este conectat la broker (status offline sau last will).
+        isPaused: false
+
+      - uid: wq-edge-offline
+        title: Gateway edge-ai offline
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: influxdb-water
+            model:
+              refId: A
+              query: |-
+                from(bucket: "water")
+                  |> range(start: -30d)
+                  |> filter(fn: (r) => r._measurement == "edge_status" and r._field == "value")
+                  |> last()
+                  |> map(fn: (r) => ({_time: r._time, _value: if r._value == "offline" then 1.0 else 0.0}))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0.5
+        noDataState: OK
+        execErrState: Error
+        for: 10s
+        labels:
+          severity: critical
+        annotations:
+          summary: Serviciul de detectie edge-ai este offline
+          description: Detectia anomaliilor nu ruleaza; datele brute continua sa fie stocate.
+        isPaused: false

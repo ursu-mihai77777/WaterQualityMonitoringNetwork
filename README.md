@@ -30,6 +30,17 @@ Pornește brokerul, baza de date, Telegraf, Grafana, serviciul de detecție `wq-
 | InfluxDB | http://localhost:8086 |
 | MQTT | `localhost:1883` |
 
+## Demo
+
+```powershell
+.\demo start            # porneste tot
+.\demo acid node1       # provoaca o poluare acida la statia 1
+.\demo offline node2    # statia 2 cade
+.\demo                  # lista de comenzi
+```
+
+Pe Linux sau Raspberry Pi: `./demo.sh ...`. Scenariul complet de prezentare e în [docs/DEMO.md](docs/DEMO.md).
+
 ## Contractul MQTT
 
 Același contract îl respectă și firmware-ul ESP32.

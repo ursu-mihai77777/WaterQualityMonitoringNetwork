@@ -37,21 +37,28 @@ class VirtualNode:
     def maybe_start_event(self, prob: float):
         if self.event is not None or self.rng.random() >= prob:
             return
-        self.event = self.rng.choice(self.events)
+        self.start_event(self.rng.choice(self.events))
+
+    def start_event(self, event: str, duration: int | None = None):
+        self.event = event
         self.event_progress = 0
         self.fault_value = None
-        if self.event == "spike":
-            self.event_left = self.rng.randint(1, 3)
+        if event == "spike":
+            self.event_left = duration or self.rng.randint(1, 3)
             self.fault_metric = self.rng.choice(METRICS)
             sign = self.rng.choice((-1, 1))
             magnitude = {"ph": (1.5, 3.0), "temperature": (5.0, 10.0), "turbidity": (30.0, 80.0)}[self.fault_metric]
             self.spike_delta = self.rng.uniform(*magnitude) * (1 if self.fault_metric == "turbidity" else sign)
-        elif self.event == "stuck":
-            self.event_left = self.rng.randint(15, 40)
+        elif event == "stuck":
+            self.event_left = duration or self.rng.randint(15, 40)
             self.fault_metric = self.rng.choice(METRICS)
         else:
-            self.event_left = self.rng.randint(15, 40)
+            self.event_left = duration or self.rng.randint(15, 40)
             self.fault_metric = None
+
+    def stop_event(self):
+        self.event = None
+        self.event_left = 0
 
     def read(self, sim_t: float) -> dict:
         rng = self.rng

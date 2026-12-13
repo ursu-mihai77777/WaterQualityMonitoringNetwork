@@ -40,7 +40,7 @@ Nodul virtual se comportă exact ca un ESP32, cu aceleași topicuri, același JS
 | 1 | Restructurare: README, PROJECT.md, `.env`, CSV scos din git | gata (2026-12-07) |
 | 2 | Nod virtual: date brute pe topicuri separate, status + LWT, ground truth separat | gata (2026-12-13) |
 | 3 | Serviciul edge-ai: baseline + autoencoder TFLite | gata (2026-12-13) |
-| 4 | Telegraf pe topicurile noi; Grafana cu `node`, status, anomalii, alerte, design refăcut | urmează; Telegraf e gata, dashboard-ul e minim |
+| 4 | Telegraf pe topicurile noi; Grafana cu `node`, status, anomalii, alerte, design refăcut; mod demo | gata (2026-12-13) |
 | 5 | TLS 8883 + autentificare + ACL | planificat |
 | 6 | Experimente: P/R/F1, latență, edge vs cloud | planificat |
 | 7 | Schelet de firmware ESP32 (PlatformIO, Arduino) | planificat |

@@ -57,3 +57,16 @@ Pentru mai multe evenimente într-un demo pui `SIM_ANOMALY_PROB=0.05` în `.env`
 | Int8 la fel ca float | `docker cp` CSV-ul în container, apoi `docker exec wq-edge-ai python replay.py /tmp/legacy.csv` | Aceleași metrici, cu diferențe de cel mult ±0.002 |
 
 Local, `replay.py` cere `pip install numpy`. Fără `ai-edge-litert` (care nu are pachet pentru Windows), folosește automat greutățile float.
+
+## Pasul 4 — Dashboard, alerte și mod demo
+
+| Verificare | Comandă | Rezultat așteptat |
+|---|---|---|
+| Dashboard-ul se încarcă | http://localhost:3000 | 5 secțiuni, toate panourile au date după ~2 minute |
+| Filtrare pe stație | Lista „Stație” de sus → doar node1 | Toate panourile arată doar node1 |
+| Eveniment la cerere | `.\demo acid node1` | În ≤ 5 s: pH-ul scade, apare bandă roșie pe pH, „Calitatea apei acum” devine ALARMĂ, rândul în „Ultimele alarme” arată `ph` |
+| Alerta de anomalie | după pasul de mai sus, Grafana → Alerting → Alert rules | „Anomalie calitatea apei” e Firing pentru node1 |
+| Stație căzută | `.\demo offline node2` | „Stații” arată node2 OFFLINE, iar alerta „Stație offline” pornește în ~10–20 s |
+| Revenire | `.\demo online node2` | node2 redevine ONLINE |
+| Gateway căzut | `docker stop wq-edge-ai`, apoi `docker start wq-edge-ai` | „Gateway edge-ai” devine OFFLINE și apoi ONLINE |
+| Comandă greșită | `.\demo xyz` | Afișează lista de comenzi |

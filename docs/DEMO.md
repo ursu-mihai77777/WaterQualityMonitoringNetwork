@@ -1,52 +1,72 @@
 # Scenariu de demo
 
-Cum arăți sistemul cuiva în 5 minute. Totul rulează în Docker, inclusiv simulatorul, deci nu pornești nimic cu `python`.
+Cum arăți sistemul cuiva în 5–7 minute. Prezentarea se face **pe dashboard**. Consola o folosești doar pentru comenzile `demo` și pentru 1–2 dovezi „din spate”. Totul rulează în Docker, inclusiv stațiile simulate.
 
 ## Ce rulează
 
 ```
-wq-node1, wq-node2   stațiile simulate (aici e simulatorul)
+wq-node1, wq-node2   stațiile simulate (ca niște ESP32)
         │  MQTT
         ▼
-wq-mosquitto         brokerul: primește mesajele de la stații
+wq-mosquitto         brokerul: primește mesajele
         ▼
-wq-telegraf          pune mesajele în baza de date
+wq-edge-ai           gateway-ul: detectează anomaliile (EWMA + AI int8)
         ▼
-wq-influxdb          baza de date
-        ▼
-wq-grafana           dashboard-ul din browser
+wq-telegraf → wq-influxdb → wq-grafana   stocare și dashboard
 ```
 
-## Înainte de prezentare (cu 5 minute înainte)
+## Comanda `demo`
+
+Se rulează în terminal, din folderul proiectului. Pe Windows (cmd sau PowerShell): `.\demo <comanda>`. Pe Linux sau Raspberry Pi: `./demo.sh <comanda>`.
+
+| Comandă | Ce face | Ce se vede în dashboard |
+|---|---|---|
+| `.\demo start` | Pornește tot sistemul | Stațiile și gateway-ul devin ONLINE |
+| `.\demo acid node1` | „Torn oțet în apă” la stația 1 | pH-ul scade sub 6.5, apare bandă roșie, „Calitatea apei” devine ALARMĂ |
+| `.\demo base node1` | „Torn bicarbonat” | pH-ul crește |
+| `.\demo mud node2` | Apă tulbure la stația 2 | Turbiditatea sare peste 50 NTU |
+| `.\demo hot node1` | Deversare de apă caldă | Temperatura crește cu 8 °C |
+| `.\demo slow_ph_drift node1` | Poluare lentă | pH-ul scade treptat. **AI-ul o prinde înaintea EWMA** (vezi timeline-ul). |
+| `.\demo spike node1` | O valoare aberantă scurtă | Un vârf izolat |
+| `.\demo acid node1 10` | Eveniment cu durată aleasă (10 citiri = 50 s) | |
+| `.\demo stop node1` | Oprește evenimentul curent | Valorile revin la normal |
+| `.\demo offline node1` | Stația 1 „cade” | Devine OFFLINE (last will), iar alerta „Stație offline” pornește |
+| `.\demo online node1` | Stația 1 revine | Redevine ONLINE |
+| `.\demo stop-all` | Oprește tot sistemul | |
+
+Fără argumente, `.\demo` afișează lista de comenzi.
+
+## Înainte de prezentare (cu ~5 minute înainte)
 
 1. Pornești **Docker Desktop** și aștepți „Engine running”.
-2. Pentru mai multe evenimente vizibile, pui în `.env` `SIM_ANOMALY_PROB=0.05`.
-3. În terminal, din folderul proiectului, rulezi:
-   ```powershell
-   docker compose up -d --build
-   ```
-4. Deschizi http://localhost:3000 și te loghezi cu `admin` și parola din `.env`.
+2. Verifici că în `.env` e `SIM_ANOMALY_PROB=0.01`, ca evenimentele aleatoare să fie rare. Pe cele importante le declanșezi tu.
+3. Rulezi `.\demo start`.
+4. **Aștepți 2 minute.** EWMA și AI-ul au nevoie de primele 20 de citiri (~100 s) ca să învețe nivelul normal.
+5. Deschizi http://localhost:3000 și te loghezi cu `admin` și parola din `.env`. Dashboard-ul pornește direct. Apasă F11 pentru ecran complet.
 
-## În timpul prezentării
+## Scenariul
 
-| # | Ce arăți | Ce faci | Ce spui |
-|---|---|---|---|
-| 1 | Arhitectura | Deschizi `docs/ARCHITECTURE.md` | Senzor → edge → dashboard; detecția rulează pe gateway, nu în cloud |
-| 2 | Datele live | Dashboard-ul din Grafana | Fiecare stație trimite pH, temperatură și turbiditate la 5 s |
-| 3 | Mesajele MQTT | `docker exec -it wq-mosquitto mosquitto_sub -t "water/#" -v` | Același format îl va trimite ESP32-ul real; se schimbă doar sursa datelor |
-| 4 | Căderea unei stații | `docker kill wq-node1`, apoi `docker exec wq-mosquitto mosquitto_sub -t "water/+/status" -v -W 2` | Brokerul anunță singur `offline` prin last will |
-| 5 | Revenirea | `docker start wq-node1` | Stația revine `online` |
-| 6 | Anomaliile (după pasul 3) | Panoul de anomalii din Grafana | EWMA prinde salturile bruște, autoencoderul prinde poluarea lentă |
-| 7 | Rezultatele | `docs/EXPERIMENTS.md` | P/R/F1 pe metode și pe tipuri de eveniment |
+| # | Ce faci | Ce arăți și ce spui |
+|---|---|---|
+| 1 | Nimic | **Stare sistem:** „Avem 2 stații de măsurare și un gateway de edge, toate online. Apa e OK.” |
+| 2 | Nimic | **Valori curente** și **Evoluție:** „Fiecare stație trimite pH, temperatură și turbiditate la 5 secunde.” |
+| 3 | `.\demo acid node1` | În ~5 s: pH-ul pe node1 scade, apare banda roșie, iar „Calitatea apei acum” devine ALARMĂ. „Gateway-ul a detectat deversarea local, în câteva milisecunde, fără cloud.” |
+| 4 | Nimic | **Ultimele alarme** și **Alerte active:** ce mărime e afectată, ce metodă a prins-o, latența, alerta Grafana. |
+| 5 | `.\demo slow_ph_drift node2` | **Cine a detectat și când:** „Poluarea lentă e greu de prins statistic. Rândul AI se face roșu înaintea rândului EWMA. De asta folosim două metode.” |
+| 6 | `.\demo offline node1` | Stația devine OFFLINE, iar alerta „Stație offline” pornește. „Dacă o stație pierde curentul sau rețeaua, brokerul anunță singur (last will).” Apoi `.\demo online node1`. |
+| 7 | Opțional, în consolă: `docker compose logs -f edge-ai` | „Acesta e serviciul de pe gateway. Rulează modelul int8 de 10 KB, cu inferență în ~50 µs.” |
+| 8 | Deschizi `docs/EXPERIMENTS.md` | Rezultatele: precision, recall și F1 pe metodă și pe tip de eveniment. |
 
 ## După prezentare
 
 ```powershell
-docker compose down
+.\demo stop-all
 ```
 
 ## Dacă ceva nu merge
 
-- **Grafana nu are date:** rulează `docker compose ps`. Dacă un container nu e „Up”, verifică-l cu `docker compose logs <nume>`.
+- **`demo` nu e recunoscut:** ești în alt folder. Rulează-l din folderul proiectului, cu `.\` în față.
+- **Graficele sunt goale:** rulează `docker compose ps`. Toate cele 7 containere trebuie să fie „Up”.
+- **Scorul AI lipsește:** nu au trecut încă primele 20 de citiri (~100 s) de la pornire.
+- **După un eveniment, AI-ul mai rămâne roșu ~100 s:** e o limitare cunoscută a modelului (fereastra de 20 de citiri). E descrisă în `docs/METHODOLOGY.md` și e bine s-o menționezi ca observație.
 - **Portul e ocupat:** oprește alt Mosquitto sau altă Grafana pornită pe laptop.
-- **`docker` nu e recunoscut:** redeschide terminalul.

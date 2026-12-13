@@ -30,3 +30,13 @@ Ce s-a făcut și ce s-a verificat, în ordine cronologică. La fiecare intrare:
     - De la senzor la decizie trec 1–2 ms.
   - Constatare: autoencoderul dă alarme false ~20 de citiri după fiecare eveniment, iar `stuck` nu e detectat. Detalii în `METHODOLOGY.md` și `EXPERIMENTS.md`.
   - Testul de reboot (resetarea stării) nu a putut fi rulat live, pentru că stack-ul a fost oprit în timpul testului. Logica e implementată și se verifică data viitoare, conform `TESTING.md`.
+- **2026-12-13, pasul 4:** dashboard nou și mod demo.
+  - Dashboard-ul are 22 de panouri în 5 secțiuni (stare sistem, valori curente, evoluție cu benzi de alarmă, detecții, diagnoză), variabila `node` și 3 reguli de alertă provizionate.
+  - Simulatorul acceptă comenzi pe `sim/{node}/inject`, iar comanda `demo` declanșează evenimente și oprește sau repornește stații.
+  - Verificări:
+    - Toate cele 19 interogări Flux rulează fără erori prin API-ul Grafana și întorc date.
+    - Variabila `node` găsește node1 și node2.
+    - `demo acid node1 6` → pH 5.57, detectat la prima citire.
+    - Alerta „Anomalie” trece în firing pe node1, iar „Stație offline” pe node2 după `docker kill`.
+    - Testul de reboot a mers: `seq a revenit de la 93 la 0, stare resetata`.
+    - Captură salvată în `docs/figures/fig_dashboard.png`.

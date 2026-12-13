@@ -39,6 +39,8 @@ class MqttNode:
         self.seq = 0
         self.qos = args.qos
         self.status_topic = f"water/{self.name}/status"
+        self.inject_topic = f"sim/{self.name}/inject"
+        self.pending_inject = None
         self.connected = threading.Event()
         self.gt_file, self.gt = open_ground_truth(args.data_dir, self.name, run_id)
 
@@ -48,6 +50,7 @@ class MqttNode:
         self.client.will_set(self.status_topic, "offline", qos=1, retain=True)
         self.client.on_connect = self.on_connect
         self.client.on_disconnect = self.on_disconnect
+        self.client.on_message = self.on_inject
         self.client.reconnect_delay_set(min_delay=1, max_delay=30)
         self.client.connect_async(args.host, args.port, keepalive=args.keepalive)
         self.client.loop_start()
@@ -57,14 +60,31 @@ class MqttNode:
             print(f"{self.name}: conectare refuzata ({reason_code})")
             return
         client.publish(self.status_topic, "online", qos=1, retain=True)
+        client.subscribe(self.inject_topic, qos=1)
         self.connected.set()
         print(f"{self.name}: online")
+
+    def on_inject(self, client, userdata, msg):
+        text = msg.payload.decode(errors="ignore").strip().lower()
+        event, _, duration = text.partition(":")
+        if event != "stop" and event not in ALL_EVENTS:
+            print(f"{self.name}: comanda necunoscuta '{text}'", flush=True)
+            return
+        self.pending_inject = (event, int(duration) if duration.isdigit() else None)
 
     def on_disconnect(self, client, userdata, flags, reason_code, properties):
         self.connected.clear()
         print(f"{self.name}: deconectat ({reason_code})")
 
     def step(self, sim_t, anomaly_prob):
+        inject, self.pending_inject = self.pending_inject, None
+        if inject:
+            event, duration = inject
+            if event == "stop":
+                self.model.stop_event()
+            else:
+                self.model.start_event(event, duration)
+            print(f"{self.name}: injectat {event}" + (f" pentru {duration} citiri" if duration else ""), flush=True)
         self.model.maybe_start_event(anomaly_prob)
         r = self.model.read(sim_t)
         ts = int(time.time() * 1000)

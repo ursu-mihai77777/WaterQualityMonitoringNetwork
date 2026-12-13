@@ -21,6 +21,14 @@
 - **Fără comentarii în cod.** Dacă sunt absolut necesare: litere mici, fără diacritice.
 - Contractul MQTT ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) nu se schimbă fără acordul echipei, pentru că de el depind simulatorul, edge-ai, Telegraf și firmware-ul.
 
+## Modificarea dashboard-ului
+
+Dashboard-ul e provizionat din `grafana/dashboards/water-quality.json` și nu poate fi salvat direct din interfață. Pași:
+1. Îl modifici în Grafana.
+2. Dai Share → Export → „Export for sharing externally” dezactivat → Save to file.
+3. Înlocuiești conținutul fișierului JSON cu cel exportat și păstrezi `"uid": "water-quality"`.
+4. Rulezi `docker compose restart grafana` și verifici.
+
 ## Commit și push
 
 - Commit-uri mici, câte unul pentru fiecare lucru terminat. Mesajul spune ce s-a schimbat, de exemplu `Add edge-ai service with EWMA detector`.
