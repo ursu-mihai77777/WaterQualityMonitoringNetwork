@@ -59,6 +59,38 @@ services:
       - grafana-data:/var/lib/grafana
     restart: unless-stopped
 
+  node1:
+    build: ./simulator
+    container_name: wq-node1
+    depends_on:
+      - mosquitto
+    environment:
+      NODE_IDS: node1
+      MQTT_HOST: mosquitto
+      MQTT_PORT: "1883"
+      SIM_INTERVAL: ${SIM_INTERVAL:-5}
+      SIM_ANOMALY_PROB: ${SIM_ANOMALY_PROB:-0.01}
+      SIM_SEED: ${SIM_SEED_NODE1:-}
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+
+  node2:
+    build: ./simulator
+    container_name: wq-node2
+    depends_on:
+      - mosquitto
+    environment:
+      NODE_IDS: node2
+      MQTT_HOST: mosquitto
+      MQTT_PORT: "1883"
+      SIM_INTERVAL: ${SIM_INTERVAL:-5}
+      SIM_ANOMALY_PROB: ${SIM_ANOMALY_PROB:-0.01}
+      SIM_SEED: ${SIM_SEED_NODE2:-}
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+
 volumes:
   influx-data:
   grafana-data:

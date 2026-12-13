@@ -46,6 +46,8 @@ Principiul de bază: nodul virtual se comportă exact ca un ESP32, cu aceleași 
 | `water/{node}/status` | `online` / `offline` (LWT) | 1 | da |
 
 - Frecvența: o citire la 5 s pe nod.
+- Fiecare nod are un client MQTT propriu, cu `client_id` = numele nodului și keepalive 15 s. La conectare publică `online` (retained). La oprire normală publică explicit `offline`. La căderea bruscă, brokerul publică singur `offline` prin last will.
+- Payload-ul are doar `value`, `ts` și `seq`. Nu conține etichete, decizii sau metadate de simulare.
 - `seq` crește la fiecare citire. Cele trei mărimi ale aceleiași citiri au același `seq`, ca edge-ai să le poată alinia și detecțiile să poată fi potrivite cu ground truth-ul.
 
 ### 3.3 Starea inițială (preluată de la coleg)
@@ -68,15 +70,20 @@ Docker Compose cu Mosquitto 2 (1883, acces anonim), InfluxDB 2.7, Telegraf 1.32 
 | D8 | 2026-12-07 | Autoencoderul se antrenează cu TensorFlow, iar inferența la edge folosește doar runtime-ul LiteRT | Runtime ușor, disponibil pe arm64 (Raspberry Pi) |
 | D9 | 2026-12-13 | Păstrăm modelul colegului (`model/`) și îl reutilizăm în serviciul edge-ai la pasul 3 | E deja antrenat, cuantizat și evaluat; nu refacem munca |
 | D10 | 2026-12-13 | Artefactele mici ale modelului (`model/*.tflite`, `*.npz`) intră în git; datele generate nu | Modelul trebuie să fie disponibil imediat după clonare, iar datele se regenerează determinist |
+| D11 | 2026-12-13 | Fiecare citire avansează timpul simulat cu 60 s (`--sim-step`), indiferent de intervalul real de 5 s | Autoencoderul a fost antrenat pe pași de 60 s; dinamica semnalului trebuie să rămână aceeași ca la antrenare |
+| D12 | 2026-12-13 | Câte un container pentru fiecare nod virtual (`wq-node1`, `wq-node2`), din aceeași imagine | Fiecare nod are identitate, conexiune și last will proprii, ca un ESP32 real; un nod poate fi oprit independent (test LWT) |
+| D13 | 2026-12-13 | Generator cu RNG separat pentru fiecare nod (`random.Random(f"{seed}-{node}")`) | Date reproductibile pentru fiecare nod, indiferent câte noduri rulează sau în ce ordine |
+| D14 | 2026-12-13 | Două evenimente noi, `stuck` (senzor blocat) și `spike` (valoare aberantă, 1–3 citiri); `generate_dataset.py` păstrează doar cele 5 inițiale | Defecte realiste de senzor pentru evaluare; datele de antrenare ale modelului rămân identice octet cu octet |
+| D15 | 2026-12-13 | În InfluxDB: măsurătoarea `reading` (tag-uri `node` și `metric`, câmpuri `value` și `seq`, timpul din `ts`) și `status` (tag `node`) | O singură schemă pentru toate mărimile; timpul e cel de la senzor, nu cel de la sosire |
 
 ## 5. Stare curentă
 
 | Pas | Descriere | Stare |
 |---|---|---|
 | 1 | Restructurare: README, PROJECT.md, `.env`, CSV scos din git | gata (2026-12-07) |
-| 2 | Nod virtual: date brute pe topicuri separate, status + LWT, ground truth separat | urmează |
-| 3 | Serviciul edge-ai: baseline + autoencoder TFLite | parțial: modelul e antrenat (coleg), lipsește serviciul separat |
-| 4 | Telegraf pe topicurile noi; Grafana cu `node`, status, anomalii, alerte | planificat |
+| 2 | Nod virtual: date brute pe topicuri separate, status + LWT, ground truth separat | gata (2026-12-13) |
+| 3 | Serviciul edge-ai: baseline + autoencoder TFLite | urmează; modelul e antrenat (coleg), lipsește serviciul separat |
+| 4 | Telegraf pe topicurile noi; Grafana cu `node`, status, anomalii, alerte | parțial: Telegraf și graficele de mărimi sunt adaptate |
 | 5 | TLS 8883 + autentificare + ACL | planificat |
 | 6 | Experimente: P/R/F1, latență, edge vs cloud | planificat |
 | 7 | Schelet de firmware ESP32 (PlatformIO, Arduino) | planificat |
@@ -90,21 +97,35 @@ Docker Compose cu Mosquitto 2 (1883, acces anonim), InfluxDB 2.7, Telegraf 1.32 
 - **2026-12-07, pasul 1:** am mutat secretele (token InfluxDB, parole InfluxDB și Grafana) din compose, Telegraf și datasource-ul Grafana în `.env`, prin substituție `${VAR}`. Am adăugat `.gitignore` și `.env.example`, am scos `simulated_readings.csv` din git, am curățat comentariile din cod și am scris README-ul și acest document.
 - **2026-12-13, merge și curățenie:** am integrat commit-ul colegului. La conflictul din `docker-compose.yml` am păstrat varianta cu `.env`. Am șters duplicatele copiate din greșeală (`simulator/model`, `simulator/simulator`, `simulator/grafana`, `simulator/telegraf`, `simulator/mosquitto`, `simulator/docker-compose.yml`, care conținea și secrete în clar). Am scos din git `__pycache__` și `live_readings.csv`. Am mutat conținutul din `simulator/README.md` în README-ul principal și aici. Am verificat că modelul se încarcă (varianta numpy) și că generatorul de date rulează.
 - **2026-12-13, verificare end-to-end:** Docker Desktop instalat. `docker compose up -d` pornește toate cele 4 containere cu secretele din `.env`. Simulatorul publică, Telegraf scrie în InfluxDB (am verificat cu o interogare Flux că sosesc puncte pentru node1 și node2), datasource-ul Grafana răspunde OK și dashboard-ul e provizionat.
+- **2026-12-13, pasul 2:** am rescris simulatorul ca nod virtual ESP32.
+  - `node_model.py` conține semnalul și evenimentele, fără detecție.
+  - `simulator.py` are câte un client MQTT pentru fiecare nod, publică pe 3 topicuri cu QoS 1 și gestionează statusul cu last will. Ground truth-ul se scrie în `data/ground_truth/{node}-{start}.csv`. Are și un mod `--offline`.
+  - Detecția (praguri + EWMA) a fost mutată temporar în `simulator/baseline.py`, folosită doar de `generate_dataset.py`. La pasul 3 se mută în `edge-ai`.
+  - În compose au intrat serviciile `node1` și `node2`. Telegraf citește noile topicuri, iar graficele de pH, T și NTU folosesc noua schemă. Panourile de anomalii rămân goale până la pasul 3.
+  - Verificări:
+    - Mesajele MQTT au formatul corect.
+    - Datele ajung în InfluxDB, atât `reading`, cât și `status`.
+    - La `docker kill`, brokerul trimite `offline` prin last will. La `docker stop`, nodul publică explicit `offline`. După repornire, statusul revine la `online`.
+    - `generate_dataset.py` produce același CSV, octet cu octet, ca versiunea colegului.
+    - Modul offline e determinist și generează 60.000 de citiri în mai puțin de o secundă.
 
 ## 6. Metodologie Edge/AI
 
 Se completează la pasul 3.
 
-- **Evenimente simulate:** `acid` (pH −1.8), `base` (pH +1.4), `mud` (+60 NTU), `hot` (+8 °C), `slow_ph_drift` (pH scade cu 0.04 la fiecare citire). Fiecare durează 15–40 de citiri.
+- **Evenimente simulate:** `acid` (pH −1.8), `base` (pH +1.4), `mud` (+60 NTU), `hot` (+8 °C), `slow_ph_drift` (pH scade cu 0.04 la fiecare citire). Fiecare durează 15–40 de citiri. Defectele de senzor adăugate la pasul 2:
+  - `stuck`: o mărime aleasă aleator rămâne fixă 15–40 de citiri.
+  - `spike`: valoare aberantă timp de 1–3 citiri: pH ±1.5–3, T ±5–10 °C sau NTU +30–80.
 - **Baseline:** praguri absolute (pH 6.5–8.5, T 2–30 °C, NTU 0–50) plus EWMA pe fiecare mărime (α = 0.05, k = 4σ, warm-up de 20 de citiri). Baseline-ul nu se actualizează cu valorile marcate ca anomalii.
 - **Autoencoder (coleg):** intrarea e o fereastră glisantă de 20 de citiri × 3 mărimi (pH, T, NTU). Fiecare fereastră e centrată pe media ei și împărțită la deviația standard de la antrenare, ca modelul să învețe forma semnalului (salturi, pante, zgomot), nu nivelul absolut, care diferă de la un râu la altul. Rețeaua e dense, cu 4484 de parametri și 10.5 KB în int8. E antrenată doar pe date normale. Scorul este eroarea de reconstrucție (MSE) împărțită la prag, iar peste 1 înseamnă anomalie. Pragul e 1.242 pentru int8 și 1.224 pentru float.
 - **Limitare cunoscută:** după ce se termină o anomalie, autoencoderul mai semnalează încă ~20 de citiri, cât timp saltul înapoi e în fereastră.
 
 ## 7. Date
 
-- `simulator/generate_dataset.py` generează offline: train cu 10 noduri × 5000 de pași (seed 1) și test cu 5 noduri nevăzute × 5000 de pași (seed 2). Pasul simulat e de 60 s, iar probabilitatea de a începe o anomalie e 0.01 la fiecare pas.
-- Fiecare nod are un nivel de bază diferit: pH 6.9–7.8, T 10–24 °C, NTU 1–10.
-- Se completează la pasul 2, cu noul format bazat pe `seq`.
+- **Semnal:** ciclu zi/noapte cu perioada de 24 h simulate (pH ±0.10, T ±1.5 °C), drift lent al sondei de pH (pas aleator cu σ = 0.0005) și zgomot gaussian (pH 0.02, T 0.05 °C, NTU 0.3).
+- **Antrenarea modelului** (`generate_dataset.py`, apelat din notebook): train cu 40 de noduri × 3000 de pași (seed 1) și test cu 20 de noduri nevăzute × 3000 de pași (seed 2). Pasul e de 60 s, probabilitatea de eveniment e 0.01 la fiecare pas și se folosesc doar cele 5 evenimente inițiale. Fiecare nod are un nivel de bază diferit: pH 6.9–7.8, T 10–24 °C, NTU 1–10.
+- **Flux live:** câte un container pentru fiecare nod, cu o citire la 5 s și 60 s simulate pe citire. Ground truth-ul ajunge în `data/ground_truth/{node}-{start}.csv` (`seq, ts, event, label`), iar nivelurile de bază ale nodurilor live sunt pH 7.0–7.6, T 16–21 °C, NTU 2–8.
+- **Offline pentru experimente:** `simulator.py --offline` scrie `node, seq, ts, ph, temperature, turbidity, event, label`, cu toate cele 7 evenimente. E determinist în funcție de seed și nod. De exemplu, 3 noduri × 20.000 de citiri cu seed 7 conțin aproximativ 20% citiri etichetate ca anomalii.
 
 ## 8. Experimente și rezultate
 

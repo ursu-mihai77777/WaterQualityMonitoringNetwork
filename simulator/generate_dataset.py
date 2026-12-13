@@ -3,7 +3,8 @@ import csv
 import os
 import random
 
-from simulator import VirtualNode
+from baseline import BaselineDetector
+from node_model import LEGACY_EVENTS, VirtualNode
 
 STEP_SECONDS = 60
 
@@ -20,14 +21,18 @@ def generate(path, nodes, steps, anomaly_prob, seed):
                 base_ph=random.uniform(6.9, 7.8),
                 base_temp=random.uniform(10, 24),
                 base_ntu=random.uniform(1, 10),
+                rng=random,
+                events=LEGACY_EVENTS,
             )
+            baseline = BaselineDetector()
             t = random.uniform(0, 86400)
             for _ in range(steps):
                 t += STEP_SECONDS
                 node.maybe_start_event(anomaly_prob)
                 r = node.read(t)
-                w.writerow([node.name, int(t), r["ph"], r["temp"], r["ntu"],
-                            r["label"], r["event"], r["anomaly"]])
+                flags = baseline.update(r)
+                w.writerow([node.name, int(t), r["ph"], r["temperature"], r["turbidity"],
+                            r["label"], r["event"], int(any(flags.values()))])
     print(f"scris: {path}")
 
 

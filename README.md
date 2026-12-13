@@ -18,9 +18,11 @@ Editează `.env` și pune parole și un token proprii. Fișierul `.env` nu se pu
 ## Pornire
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 docker compose ps
 ```
+
+Pornește brokerul, baza de date, Telegraf, Grafana și două noduri virtuale (`wq-node1`, `wq-node2`). Fiecare nod trimite o citire la 5 s.
 
 | Serviciu | Adresă |
 |---|---|
@@ -28,20 +30,61 @@ docker compose ps
 | InfluxDB | http://localhost:8086 |
 | MQTT | `localhost:1883` |
 
-## Simulator
+## Contractul MQTT
+
+Același contract îl respectă și firmware-ul ESP32.
+
+| Topic | Payload | QoS | Retained |
+|---|---|---|---|
+| `water/{node}/ph` | `{"value": 7.21, "ts": 1765130000123, "seq": 42}` | 1 | nu |
+| `water/{node}/turbidity` | idem, în NTU | 1 | nu |
+| `water/{node}/temperature` | idem, în °C | 1 | nu |
+| `water/{node}/status` | `online` / `offline` (last will) | 1 | da |
+
+- `ts` e timpul citirii, în epoch ms.
+- `seq` crește la fiecare citire și e același pentru cele trei mărimi ale unei citiri.
+
+## Noduri virtuale
+
+Setările din `.env`:
+
+| Variabilă | Implicit | Rol |
+|---|---|---|
+| `SIM_INTERVAL` | 5 | Secunde între citiri |
+| `SIM_ANOMALY_PROB` | 0.01 | Probabilitatea de a porni un eveniment la fiecare citire |
+| `SIM_SEED_NODE1`, `SIM_SEED_NODE2` | gol (aleator) | Seed pentru rulări reproductibile |
+
+Ground truth-ul (ce eveniment a fost injectat la fiecare `seq`) nu se trimite pe MQTT. Se scrie local în `data/ground_truth/{node}-{start}.csv`.
+
+Evenimentele simulate sunt:
+- `acid` și `base`: salt de pH.
+- `mud`: turbiditate mare.
+- `hot`: apă caldă.
+- `slow_ph_drift`: pH-ul scade lent.
+- `stuck`: senzorul rămâne blocat pe o valoare.
+- `spike`: o valoare aberantă, care durează 1–3 citiri.
+
+### Rulare locală, fără container
 
 ```bash
+docker compose stop node1 node2
 cd simulator
 python -m venv .venv
 .venv\Scripts\activate          # Windows
 source .venv/bin/activate       # Linux/macOS
 pip install -r requirements.txt
-python simulator.py --seed 42
+python simulator.py --node-ids node1,node2 --anomaly-prob 0.03 --seed 42
 ```
 
-Opțiuni: `--nodes`, `--interval`, `--speed`, `--anomaly-prob`, `--csv`, `--seed`, `--model-dir`, `--no-model`. Datele generate ajung în `simulator/data/` și nu se pun în git.
+Opțiuni: `--node-ids`, `--host`, `--port`, `--interval`, `--sim-step`, `--anomaly-prob`, `--events all|legacy`, `--seed`, `--data-dir`.
 
-Dacă găsește `model/model_config.json`, simulatorul rulează și autoencoderul TinyML. Pentru modelul `.tflite` int8 instalezi în plus `pip install ai-edge-litert` (sau `tensorflow`). Fără ele, folosește automat greutățile float din `.npz`, printr-o implementare numpy.
+### Mod offline (date pentru experimente)
+
+```bash
+python simulator.py --offline --node-ids node1,node2,node3 --steps 20000 --seed 7
+```
+
+Scrie fără MQTT `data/offline/raw_seed7.csv`, cu coloanele `node, seq, ts, ph, temperature, turbidity, event, label`. Același seed dă aceleași date.
 
 ## Set de date pentru antrenare
 
@@ -50,7 +93,7 @@ cd simulator
 python generate_dataset.py --nodes 10 --steps 5000
 ```
 
-Generează offline, fără MQTT, `data/train.csv` (seed 1) și `data/test.csv` (seed 2).
+Generează offline, fără MQTT, `data/train.csv` (seed 1) și `data/test.csv` (seed 2). Folosește doar cele 5 evenimente inițiale și praguri + EWMA ca referință, așa că rezultatele din `model/results.json` rămân reproductibile.
 
 ## Modelul TinyML (`model/`)
 
@@ -63,11 +106,14 @@ Generează offline, fără MQTT, `data/train.csv` (seed 1) și `data/test.csv` (
 | `wq_autoencoder_float.npz` | Greutățile float, folosite de varianta numpy |
 | `results.json`, `*.png` | Metrici și grafice |
 
-Reantrenare: deschizi `train_autoencoder.ipynb` în Colab, încarci `simulator.py`, `edge_model.py` și `generate_dataset.py`, apoi dai *Run all*. Fișierele rezultate le pui în `model/`.
+Reantrenare: deschizi `train_autoencoder.ipynb` în Colab, încarci `node_model.py`, `baseline.py`, `edge_model.py` și `generate_dataset.py`, apoi dai *Run all*. Fișierele rezultate le pui în `model/`. Local, notebook-ul folosește direct `../simulator`.
+
+Pentru modelul `.tflite` int8 la inferență instalezi `pip install ai-edge-litert`. Fără el, `edge_model.py` folosește automat greutățile float din `.npz`.
 
 ## Verificare
 
 - Mesajele MQTT: `docker exec -it wq-mosquitto mosquitto_sub -t 'water/#' -v`
+- Statusul nodurilor: `docker kill wq-node1` și, în câteva secunde, `water/node1/status` devine `offline`. Revii cu `docker start wq-node1`.
 - Grafana: dashboard-ul „Water Quality Monitoring Network” se deschide ca pagină principală.
 
 ## Oprire
@@ -84,12 +130,14 @@ docker-compose.yml   stack-ul de edge
 mosquitto/           configurația brokerului MQTT
 telegraf/            MQTT -> InfluxDB
 grafana/             datasource și dashboard provizionate
-simulator/           noduri virtuale, generator de date, inferența modelului
+simulator/           noduri virtuale (node_model, simulator), generator de date, inferența modelului
+data/                ground truth și date generate (nu intră în git)
 model/               autoencoderul antrenat și rezultatele lui
 ```
 
 ## Probleme frecvente
 
 - **Port ocupat (1883, 3000, 8086):** e deja pornit alt Mosquitto sau altă Grafana. Oprește-l sau schimbă portul din `docker-compose.yml`.
-- **Grafana fără date:** verifică `docker compose logs telegraf` și uită-te dacă simulatorul afișează „Conectat la MQTT”.
+- **Grafana fără date:** verifică `docker compose logs telegraf` și `docker compose logs node1`.
+- **Un nod local se tot deconectează:** rulează în paralel și containerul cu același nume de nod. Oprește-l cu `docker compose stop node1 node2`.
 - **ESP32-ul nu se conectează:** folosește IP-ul laptopului din rețeaua WiFi, nu `localhost`, și permite portul în firewall.

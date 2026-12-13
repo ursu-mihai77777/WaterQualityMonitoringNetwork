@@ -1,203 +1,161 @@
 import argparse
 import csv
 import json
-import math
 import os
 import random
+import signal
+import threading
 import time
-from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-import paho.mqtt.client as mqtt
+from node_model import ALL_EVENTS, LEGACY_EVENTS, METRICS, VirtualNode
+
+DEFAULT_DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
 
 
-@dataclass
-class EwmaDetector:
-    alpha: float = 0.05
-    k: float = 4.0
-    warmup: int = 20
-    min_std: float = 0.05
-    mean: float | None = None
-    var: float = 0.0
-    n: int = 0
-
-    def update(self, x: float) -> bool:
-        if self.mean is None:
-            self.mean = x
-            self.n = 1
-            return False
-        std = max(math.sqrt(self.var), self.min_std)
-        is_anomaly = self.n >= self.warmup and abs(x - self.mean) > self.k * std
-        if not is_anomaly:
-            diff = x - self.mean
-            self.mean += self.alpha * diff
-            self.var = (1 - self.alpha) * (self.var + self.alpha * diff * diff)
-            self.n += 1
-        return is_anomaly
+def env(name, default):
+    return os.environ.get(name, default)
 
 
-LIMITS = {
-    "ph": (6.5, 8.5),
-    "temp": (2.0, 30.0),
-    "ntu": (0.0, 50.0),
-}
+def node_rng(seed, name):
+    return random.Random(f"{seed}-{name}") if seed is not None else random.Random()
 
 
-@dataclass
-class VirtualNode:
-    name: str
-    base_ph: float
-    base_temp: float
-    base_ntu: float
-    ph_drift: float = 0.0
-    event: str | None = None
-    event_left: int = 0
-    event_progress: int = 0
-    detectors: dict = field(default_factory=lambda: {
-        "ph": EwmaDetector(min_std=0.05),
-        "temp": EwmaDetector(min_std=0.15),
-        "ntu": EwmaDetector(min_std=0.8),
-    })
+def open_ground_truth(data_dir, node, run_id):
+    path = os.path.join(data_dir, "ground_truth", f"{node}-{run_id}.csv")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    f = open(path, "w", newline="")
+    w = csv.writer(f)
+    w.writerow(["seq", "ts", "event", "label"])
+    return f, w
 
-    def maybe_start_event(self, prob: float):
-        if self.event is None and random.random() < prob:
-            self.event = random.choice(["acid", "base", "mud", "hot", "slow_ph_drift"])
-            self.event_left = random.randint(15, 40)
-            self.event_progress = 0
 
-    def read(self, sim_t: float) -> dict:
-        day = math.sin(2 * math.pi * (sim_t % 86400) / 86400)
-        self.ph_drift += random.gauss(0, 0.0005)
+class MqttNode:
+    def __init__(self, model: VirtualNode, args, run_id):
+        import paho.mqtt.client as mqtt
 
-        ph = self.base_ph + 0.10 * day + self.ph_drift + random.gauss(0, 0.02)
-        temp = self.base_temp + 1.5 * day + random.gauss(0, 0.05)
-        ntu = max(0.0, self.base_ntu + random.gauss(0, 0.3))
+        self.model = model
+        self.name = model.name
+        self.seq = 0
+        self.qos = args.qos
+        self.status_topic = f"water/{self.name}/status"
+        self.connected = threading.Event()
+        self.gt_file, self.gt = open_ground_truth(args.data_dir, self.name, run_id)
 
-        label = "normal"
-        if self.event:
-            label = self.event
-            p = self.event_progress
-            if self.event == "acid":
-                ph -= 1.8
-            elif self.event == "base":
-                ph += 1.4
-            elif self.event == "mud":
-                ntu += 60 + random.gauss(0, 8)
-            elif self.event == "hot":
-                temp += 8
-            elif self.event == "slow_ph_drift":
-                ph -= 0.04 * p
-            self.event_progress += 1
-            self.event_left -= 1
-            if self.event_left <= 0:
-                self.event = None
+        self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=self.name)
+        if args.username:
+            self.client.username_pw_set(args.username, args.password)
+        self.client.will_set(self.status_topic, "offline", qos=1, retain=True)
+        self.client.on_connect = self.on_connect
+        self.client.on_disconnect = self.on_disconnect
+        self.client.reconnect_delay_set(min_delay=1, max_delay=30)
+        self.client.connect_async(args.host, args.port, keepalive=args.keepalive)
+        self.client.loop_start()
 
-        values = {"ph": round(ph, 3), "temp": round(temp, 2), "ntu": round(ntu, 2)}
+    def on_connect(self, client, userdata, flags, reason_code, properties):
+        if reason_code.is_failure:
+            print(f"{self.name}: conectare refuzata ({reason_code})")
+            return
+        client.publish(self.status_topic, "online", qos=1, retain=True)
+        self.connected.set()
+        print(f"{self.name}: online")
 
-        flags = {}
-        for key, val in values.items():
-            lo, hi = LIMITS[key]
-            threshold_hit = not (lo <= val <= hi)
-            ewma_hit = self.detectors[key].update(val)
-            flags[key] = int(threshold_hit or ewma_hit)
+    def on_disconnect(self, client, userdata, flags, reason_code, properties):
+        self.connected.clear()
+        print(f"{self.name}: deconectat ({reason_code})")
 
-        return {
-            **values,
-            "anomaly": int(any(flags.values())),
-            "anomaly_ph": flags["ph"],
-            "anomaly_temp": flags["temp"],
-            "anomaly_ntu": flags["ntu"],
-            "label": 0 if label == "normal" else 1,
-            "event": label,
-        }
+    def step(self, sim_t, anomaly_prob):
+        self.model.maybe_start_event(anomaly_prob)
+        r = self.model.read(sim_t)
+        ts = int(time.time() * 1000)
+        for metric in METRICS:
+            payload = json.dumps({"value": r[metric], "ts": ts, "seq": self.seq}, separators=(",", ":"))
+            self.client.publish(f"water/{self.name}/{metric}", payload, qos=self.qos)
+        self.gt.writerow([self.seq, ts, r["event"], r["label"]])
+        self.gt_file.flush()
+        mark = f"  [{r['event']}]" if r["label"] else ""
+        print(f"{self.name} #{self.seq}: pH={r['ph']:.2f} T={r['temperature']:.1f}C "
+              f"NTU={r['turbidity']:.1f}{mark}", flush=True)
+        self.seq += 1
+
+    def close(self):
+        if self.client.is_connected():
+            self.client.publish(self.status_topic, "offline", qos=1, retain=True).wait_for_publish(timeout=3)
+        self.client.disconnect()
+        self.client.loop_stop()
+        self.gt_file.close()
+
+
+def run_live(args, events):
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    nodes = [MqttNode(VirtualNode.create(n, node_rng(args.seed, n), events), args, run_id) for n in args.node_ids]
+    print(f"broker {args.host}:{args.port}, noduri {', '.join(args.node_ids)}, interval {args.interval}s")
+
+    stop = threading.Event()
+    signal.signal(signal.SIGINT, lambda *_: stop.set())
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, lambda *_: stop.set())
+
+    sim_t = time.time()
+    next_tick = time.monotonic()
+    try:
+        while not stop.is_set():
+            sim_t += args.sim_step
+            for node in nodes:
+                node.step(sim_t, args.anomaly_prob)
+            next_tick += args.interval
+            stop.wait(max(0.0, next_tick - time.monotonic()))
+    finally:
+        for node in nodes:
+            node.close()
+        print("oprit")
+
+
+def run_offline(args, events):
+    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+    start_ms = int(datetime(2026, 1, 1, tzinfo=timezone.utc).timestamp() * 1000)
+    with open(args.out, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["node", "seq", "ts", "ph", "temperature", "turbidity", "event", "label"])
+        for name in args.node_ids:
+            model = VirtualNode.create(name, node_rng(args.seed, name), events)
+            sim_t = start_ms / 1000
+            for seq in range(args.steps):
+                sim_t += args.sim_step
+                model.maybe_start_event(args.anomaly_prob)
+                r = model.read(sim_t)
+                ts = start_ms + int(seq * args.interval * 1000)
+                w.writerow([name, seq, ts, r["ph"], r["temperature"], r["turbidity"], r["event"], r["label"]])
+    print(f"scris: {args.out} ({len(args.node_ids)} noduri x {args.steps} citiri)")
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Simulator noduri calitatea apei")
-    ap.add_argument("--host", default="localhost")
-    ap.add_argument("--port", type=int, default=1883)
-    ap.add_argument("--nodes", type=int, default=2)
-    ap.add_argument("--interval", type=float, default=2.0, help="secunde reale intre citiri")
-    ap.add_argument("--speed", type=float, default=30.0, help="factor de accelerare a timpului simulat")
-    ap.add_argument("--anomaly-prob", type=float, default=0.01, help="probabilitatea de a porni o anomalie la fiecare citire")
-    ap.add_argument("--csv", default="data/live_readings.csv")
-    ap.add_argument("--model-dir", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "model"))
-    ap.add_argument("--no-model", action="store_true", help="nu rula autoencoderul")
-    ap.add_argument("--seed", type=int, default=None)
+    ap = argparse.ArgumentParser(description="nod virtual esp32 pentru calitatea apei")
+    ap.add_argument("--node-ids", default=env("NODE_IDS", "node1,node2"))
+    ap.add_argument("--host", default=env("MQTT_HOST", "localhost"))
+    ap.add_argument("--port", type=int, default=int(env("MQTT_PORT", "1883")))
+    ap.add_argument("--username", default=env("MQTT_USERNAME", ""))
+    ap.add_argument("--password", default=env("MQTT_PASSWORD", ""))
+    ap.add_argument("--qos", type=int, default=1)
+    ap.add_argument("--keepalive", type=int, default=15)
+    ap.add_argument("--interval", type=float, default=float(env("SIM_INTERVAL", "5")))
+    ap.add_argument("--sim-step", type=float, default=float(env("SIM_STEP", "60")))
+    ap.add_argument("--anomaly-prob", type=float, default=float(env("SIM_ANOMALY_PROB", "0.01")))
+    ap.add_argument("--events", choices=["all", "legacy"], default=env("SIM_EVENTS", "all"))
+    ap.add_argument("--seed", type=int, default=int(os.environ["SIM_SEED"]) if os.environ.get("SIM_SEED") else None)
+    ap.add_argument("--data-dir", default=env("DATA_DIR", DEFAULT_DATA_DIR))
+    ap.add_argument("--offline", action="store_true")
+    ap.add_argument("--steps", type=int, default=5000)
+    ap.add_argument("--out", default=None)
     args = ap.parse_args()
 
-    if args.seed is not None:
-        random.seed(args.seed)
-
-    nodes = [
-        VirtualNode(
-            name=f"node{i + 1}",
-            base_ph=random.uniform(7.0, 7.6),
-            base_temp=random.uniform(16, 21),
-            base_ntu=random.uniform(2, 8),
-        )
-        for i in range(args.nodes)
-    ]
-
-    ml = None
-    if not args.no_model and os.path.exists(os.path.join(args.model_dir, "model_config.json")):
-        from edge_model import EdgeAnomalyModel
-        ml = EdgeAnomalyModel(args.model_dir)
-        print(f"Autoencoder TinyML incarcat ({ml.backend}), fereastra = {ml.window} citiri")
+    args.node_ids = [n.strip() for n in args.node_ids.split(",") if n.strip()]
+    events = ALL_EVENTS if args.events == "all" else LEGACY_EVENTS
+    if args.offline:
+        args.out = args.out or os.path.join(args.data_dir, "offline", f"raw_seed{args.seed}.csv")
+        run_offline(args, events)
     else:
-        print("Fara model TinyML - doar praguri + EWMA")
-
-    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="wq-simulator")
-    client.connect(args.host, args.port, keepalive=60)
-    client.loop_start()
-    print(f"Conectat la MQTT {args.host}:{args.port}. Ctrl+C pentru oprire.")
-
-    os.makedirs(os.path.dirname(args.csv) or ".", exist_ok=True)
-    new_file = not os.path.exists(args.csv)
-    f = open(args.csv, "a", newline="")
-    writer = csv.writer(f)
-    if new_file:
-        writer.writerow(["timestamp", "node", "ph", "temp", "ntu", "anomaly", "anomaly_ewma",
-                         "anomaly_ml", "ml_score", "anomaly_ph", "anomaly_temp", "anomaly_ntu",
-                         "label", "event"])
-
-    sim_t = time.time()
-    try:
-        while True:
-            sim_t += args.interval * args.speed
-            for node in nodes:
-                node.maybe_start_event(args.anomaly_prob)
-                r = node.read(sim_t)
-                r["anomaly_ewma"] = r["anomaly"]
-                score, ml_flag = (None, 0)
-                if ml is not None:
-                    score, ml_flag = ml.update(node.name, r["ph"], r["temp"], r["ntu"])
-                r["anomaly_ml"] = ml_flag
-                r["anomaly"] = int(r["anomaly_ewma"] or ml_flag)
-                payload = {k: v for k, v in r.items() if k != "event"}
-                if score is not None:
-                    payload["ml_score"] = round(score, 3)
-                client.publish(f"water/{node.name}/telemetry", json.dumps(payload))
-
-                ts = datetime.now(timezone.utc).isoformat()
-                writer.writerow([ts, node.name, r["ph"], r["temp"], r["ntu"], r["anomaly"],
-                                 r["anomaly_ewma"], r["anomaly_ml"],
-                                 "" if score is None else round(score, 3),
-                                 r["anomaly_ph"], r["anomaly_temp"], r["anomaly_ntu"],
-                                 r["label"], r["event"]])
-                who = [n for n, f in (("EWMA", r["anomaly_ewma"]), ("ML", r["anomaly_ml"])) if f]
-                mark = f"  <-- ANOMALIE ({'+'.join(who)})" if who else ""
-                sc = "  ml=--  " if score is None else f"  ml={score:5.2f}"
-                print(f"{node.name}: pH={r['ph']:.2f}  T={r['temp']:.1f}°C  "
-                      f"NTU={r['ntu']:5.1f}{sc}  [{r['event']}]{mark}")
-            f.flush()
-            time.sleep(args.interval)
-    except KeyboardInterrupt:
-        print("\nOprit.")
-    finally:
-        f.close()
-        client.loop_stop()
-        client.disconnect()
+        run_live(args, events)
 
 
 if __name__ == "__main__":

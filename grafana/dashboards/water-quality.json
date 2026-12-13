@@ -31,7 +31,7 @@
             "type": "influxdb",
             "uid": "influxdb-water"
           },
-          "query": "from(bucket: \"water\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"telemetry\" and r._field == \"ph\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"node\"])\n  |> group(columns: [\"node\"])"
+          "query": "from(bucket: \"water\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"reading\" and r.metric == \"ph\" and r._field == \"value\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"node\"])\n  |> group(columns: [\"node\"])"
         }
       ],
       "fieldConfig": {
@@ -96,7 +96,7 @@
             "type": "influxdb",
             "uid": "influxdb-water"
           },
-          "query": "from(bucket: \"water\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"telemetry\" and r._field == \"temp\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"node\"])\n  |> group(columns: [\"node\"])"
+          "query": "from(bucket: \"water\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"reading\" and r.metric == \"temperature\" and r._field == \"value\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"node\"])\n  |> group(columns: [\"node\"])"
         }
       ],
       "fieldConfig": {
@@ -155,7 +155,7 @@
             "type": "influxdb",
             "uid": "influxdb-water"
           },
-          "query": "from(bucket: \"water\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"telemetry\" and r._field == \"ntu\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"node\"])\n  |> group(columns: [\"node\"])"
+          "query": "from(bucket: \"water\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"reading\" and r.metric == \"turbidity\" and r._field == \"value\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"node\"])\n  |> group(columns: [\"node\"])"
         }
       ],
       "fieldConfig": {
@@ -399,7 +399,7 @@
             "type": "influxdb",
             "uid": "influxdb-water"
           },
-          "query": "from(bucket: \"water\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"telemetry\" and (r._field == \"ph\" or r._field == \"temp\" or r._field == \"ntu\"))\n  |> last()\n  |> group(columns: [\"node\", \"_field\"])"
+          "query": "from(bucket: \"water\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"reading\" and r._field == \"value\")\n  |> last()\n  |> group(columns: [\"node\", \"metric\"])"
         }
       ],
       "fieldConfig": {
