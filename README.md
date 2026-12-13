@@ -1,6 +1,6 @@
 # Water Quality Monitoring Network
 
-Sistem IoT pentru monitorizarea calității apei: noduri senzor (pH, turbiditate, temperatură) → gateway de edge cu detecție de anomalii → InfluxDB + Grafana. Hardware-ul (ESP32) e simulat deocamdată. Contextul complet și deciziile sunt în [PROJECT.md](PROJECT.md).
+Sistem IoT pentru monitorizarea calității apei: noduri senzor (pH, turbiditate, temperatură) → gateway de edge cu detecție de anomalii → InfluxDB + Grafana. Hardware-ul (ESP32) e simulat deocamdată. Contextul și planul sunt în [PROJECT.md](PROJECT.md). Unde am rămas e în [STATUS.md](STATUS.md), regulile de echipă în [CONTRIBUTING.md](CONTRIBUTING.md), testele în [docs/TESTING.md](docs/TESTING.md), iar demo-ul în [docs/DEMO.md](docs/DEMO.md).
 
 ## Cerințe
 
