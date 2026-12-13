@@ -28,7 +28,15 @@ Pornește brokerul, baza de date, Telegraf, Grafana, serviciul de detecție `wq-
 |---|---|
 | Grafana | http://localhost:3000 (utilizator și parolă din `.env`) |
 | InfluxDB | http://localhost:8086 |
-| MQTT | `localhost:1883` |
+| MQTT | `localhost:8883`, doar TLS, cu utilizator și parolă (vezi mai jos) |
+
+## Securitate
+
+- Brokerul acceptă doar **TLS pe 8883**, cu utilizator și parolă. Accesul anonim e interzis.
+- La prima pornire, containerul `wq-certs` generează automat o CA locală și certificatul serverului în `certs/` (folder care nu intră în git). Clienții verifică serverul cu `certs/ca.crt`.
+- Parolele MQTT (`MQTT_NODE1_PASSWORD`, `MQTT_NODE2_PASSWORD`, `MQTT_EDGE_PASSWORD`, `MQTT_TELEGRAF_PASSWORD`, `MQTT_ADMIN_PASSWORD`) stau în `.env`.
+- ACL-ul (`mosquitto/config/acl`) permite fiecărui nod să scrie doar pe topicurile lui.
+- Detalii în [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#securitate).
 
 ## Demo
 
@@ -87,10 +95,12 @@ python -m venv .venv
 .venv\Scripts\activate          # Windows
 source .venv/bin/activate       # Linux/macOS
 pip install -r requirements.txt
-python simulator.py --node-ids node1,node2 --anomaly-prob 0.03 --seed 42
+python simulator.py --node-ids node1 --username node1 --password <MQTT_NODE1_PASSWORD din .env> --anomaly-prob 0.03 --seed 42
 ```
 
-Opțiuni: `--node-ids`, `--host`, `--port`, `--interval`, `--sim-step`, `--anomaly-prob`, `--events all|legacy`, `--seed`, `--data-dir`.
+Local se conectează la `localhost:8883` cu TLS și folosește automat `certs/ca.crt`. Un nod rulat local are nevoie de utilizatorul și parola lui, deci se rulează câte unul.
+
+Opțiuni: `--node-ids`, `--host`, `--port`, `--ca`, `--username`, `--password`, `--interval`, `--sim-step`, `--anomaly-prob`, `--events all|legacy`, `--seed`, `--data-dir`.
 
 ### Mod offline (date pentru experimente)
 
@@ -148,7 +158,9 @@ Pentru modelul `.tflite` int8 la inferență instalezi `pip install ai-edge-lite
 
 ## Verificare
 
-- Mesajele MQTT: `docker exec -it wq-mosquitto mosquitto_sub -t 'water/#' -v`
+- Mesajele MQTT: `.\demo watch`
+- Cine e online: `.\demo status`
+- Securitatea: `python scripts/security_check.py` → `19/19 verificari trecute`
 - Statusul nodurilor: `docker kill wq-node1` și, în câteva secunde, `water/node1/status` devine `offline`. Revii cu `docker start wq-node1`.
 - Grafana: dashboard-ul „Water Quality Monitoring Network” se deschide ca pagină principală.
 
@@ -163,6 +175,7 @@ docker compose down -v       # șterge și volumele (InfluxDB, Grafana)
 
 ```
 docker-compose.yml   stack-ul de edge
+scripts/             gen-certs.sh (certificate), security_check.py (test de securitate)
 mosquitto/           configurația brokerului MQTT
 telegraf/            MQTT -> InfluxDB
 grafana/             datasource și dashboard provizionate
@@ -174,7 +187,7 @@ model/               autoencoderul antrenat și rezultatele lui
 
 ## Probleme frecvente
 
-- **Port ocupat (1883, 3000, 8086):** e deja pornit alt Mosquitto sau altă Grafana. Oprește-l sau schimbă portul din `docker-compose.yml`.
+- **Port ocupat (8883, 3000, 8086):** e deja pornit alt Mosquitto sau altă Grafana. Oprește-l sau schimbă portul din `docker-compose.yml`.
 - **Grafana fără date:** verifică `docker compose logs telegraf` și `docker compose logs node1`.
 - **Un nod local se tot deconectează:** rulează în paralel și containerul cu același nume de nod. Oprește-l cu `docker compose stop node1 node2`.
 - **ESP32-ul nu se conectează:** folosește IP-ul laptopului din rețeaua WiFi, nu `localhost`, și permite portul în firewall.

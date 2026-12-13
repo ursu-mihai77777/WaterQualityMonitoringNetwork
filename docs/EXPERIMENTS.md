@@ -56,6 +56,23 @@ Observații:
 - **Cost la edge (laptop, container Docker, LiteRT int8):** inferența autoencoderului durează 51 µs (mediană) și 107 µs (p95) pe fereastră; baseline-ul durează ~25 µs.
 - **Live:** de la citirea senzorului la decizia publicată trec 1–2 ms (broker și edge pe aceeași mașină).
 
+## S1. Verificarea securității (pasul 5)
+
+- **Reproducere:** `python scripts/security_check.py`. Rezultat: **19/19 verificări trecute**.
+
+| Atac sau situație | Rezultat |
+|---|---|
+| Conectare pe 1883 (necriptat) | port închis |
+| MQTT necriptat pe 8883 | refuzat (handshake TLS eșuat) |
+| Server neverificabil (fără CA-ul proiectului) | `CERTIFICATE_VERIFY_FAILED` |
+| Conectare anonimă / parolă greșită | `Not authorized` |
+| node1 publică în numele lui node2 | mesaj blocat de ACL |
+| node1 publică alarme false pe `water/node1/anomaly` | blocat |
+| node1 trimite comenzi demo către node2 | blocat |
+| edge-ai falsifică citiri | blocat |
+| Telegraf publică | blocat |
+| node2 citește datele lui node1 | blocat |
+
 ## Experimente planificate (pasul 6)
 
 | Cod | Experiment | Metrică | Stare |

@@ -1,11 +1,34 @@
 services:
+  certs:
+    image: alpine:3.20
+    container_name: wq-certs
+    environment:
+      CERT_EXTRA_SAN: ${CERT_EXTRA_SAN:-}
+    volumes:
+      - ./certs:/certs
+      - ./scripts/gen-certs.sh:/gen-certs.sh:ro
+    command: ["sh", "/gen-certs.sh"]
+
   mosquitto:
     image: eclipse-mosquitto:2
     container_name: wq-mosquitto
+    depends_on:
+      certs:
+        condition: service_completed_successfully
     ports:
-      - "1883:1883"
+      - "8883:8883"
+    environment:
+      MQTT_NODE1_PASSWORD: ${MQTT_NODE1_PASSWORD}
+      MQTT_NODE2_PASSWORD: ${MQTT_NODE2_PASSWORD}
+      MQTT_EDGE_PASSWORD: ${MQTT_EDGE_PASSWORD}
+      MQTT_TELEGRAF_PASSWORD: ${MQTT_TELEGRAF_PASSWORD}
+      MQTT_ADMIN_PASSWORD: ${MQTT_ADMIN_PASSWORD}
     volumes:
       - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/config/acl:/mosquitto/config/acl:ro
+      - ./mosquitto/entrypoint.sh:/entrypoint.sh:ro
+      - ./certs:/mosquitto/certs:ro
+    entrypoint: ["sh", "/entrypoint.sh"]
     restart: unless-stopped
 
   influxdb:
@@ -35,8 +58,10 @@ services:
       INFLUXDB_TOKEN: ${INFLUXDB_TOKEN}
       INFLUXDB_ORG: ${INFLUXDB_ORG}
       INFLUXDB_BUCKET: ${INFLUXDB_BUCKET}
+      MQTT_TELEGRAF_PASSWORD: ${MQTT_TELEGRAF_PASSWORD}
     volumes:
       - ./telegraf/telegraf.conf:/etc/telegraf/telegraf.conf:ro
+      - ./certs:/etc/telegraf/certs:ro
     restart: unless-stopped
 
   grafana:
@@ -66,11 +91,15 @@ services:
       - mosquitto
     environment:
       MQTT_HOST: mosquitto
-      MQTT_PORT: "1883"
+      MQTT_PORT: "8883"
+      MQTT_CA: /certs/ca.crt
+      MQTT_USERNAME: edge-ai
+      MQTT_PASSWORD: ${MQTT_EDGE_PASSWORD}
       MODEL_DIR: /model
       EDGE_USE_AE: ${EDGE_USE_AE:-1}
     volumes:
       - ./model:/model:ro
+      - ./certs:/certs:ro
     restart: unless-stopped
 
   node1:
@@ -81,12 +110,16 @@ services:
     environment:
       NODE_IDS: node1
       MQTT_HOST: mosquitto
-      MQTT_PORT: "1883"
+      MQTT_PORT: "8883"
+      MQTT_CA: /certs/ca.crt
+      MQTT_USERNAME: node1
+      MQTT_PASSWORD: ${MQTT_NODE1_PASSWORD}
       SIM_INTERVAL: ${SIM_INTERVAL:-5}
       SIM_ANOMALY_PROB: ${SIM_ANOMALY_PROB:-0.01}
       SIM_SEED: ${SIM_SEED_NODE1:-}
     volumes:
       - ./data:/data
+      - ./certs:/certs:ro
     restart: unless-stopped
 
   node2:
@@ -97,12 +130,16 @@ services:
     environment:
       NODE_IDS: node2
       MQTT_HOST: mosquitto
-      MQTT_PORT: "1883"
+      MQTT_PORT: "8883"
+      MQTT_CA: /certs/ca.crt
+      MQTT_USERNAME: node2
+      MQTT_PASSWORD: ${MQTT_NODE2_PASSWORD}
       SIM_INTERVAL: ${SIM_INTERVAL:-5}
       SIM_ANOMALY_PROB: ${SIM_ANOMALY_PROB:-0.01}
       SIM_SEED: ${SIM_SEED_NODE2:-}
     volumes:
       - ./data:/data
+      - ./certs:/certs:ro
     restart: unless-stopped
 
 volumes:

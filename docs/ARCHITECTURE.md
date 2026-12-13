@@ -19,7 +19,8 @@ Principiul de bază: nodul virtual se comportă exact ca un ESP32, cu aceleași 
 | Container | Imagine | Port pe laptop | Rol |
 |---|---|---|---|
 | `wq-node1`, `wq-node2` | build din `simulator/` | – | Noduri virtuale ESP32 |
-| `wq-mosquitto` | eclipse-mosquitto:2 | 1883 (8883 TLS de la pasul 5) | Broker MQTT |
+| `wq-certs` | alpine:3.20 | – | Rulează o dată la pornire: generează CA-ul și certificatul serverului în `certs/`, dacă lipsesc |
+| `wq-mosquitto` | eclipse-mosquitto:2 | 8883 (doar TLS) | Broker MQTT cu autentificare și ACL |
 | `wq-telegraf` | telegraf:1.32 | – | MQTT → InfluxDB |
 | `wq-influxdb` | influxdb:2.7 | 8086 | Baza de date pentru serii de timp |
 | `wq-grafana` | grafana/grafana:11.3.0 | 3000 | Dashboard și alerte |
@@ -107,3 +108,24 @@ Dashboard-ul e provizionat din `grafana/dashboards/water-quality.json`, iar aler
   - „Stație offline” (după 10 s);
   - „Gateway edge-ai offline” (după 10 s).
 - Nu e configurat încă un canal de notificare (email, Discord, Telegram). Alertele se văd în Grafana, la Alerting și în panoul „Alerte active”.
+
+## Securitate
+
+| Mecanism | Implementare |
+|---|---|
+| Criptare | Doar listenerul **8883 cu TLS** (minimum TLS 1.2; în practică se negociază TLS 1.3, `TLS_AES_256_GCM_SHA384`). Portul 1883 nu mai există. |
+| Certificate | CA locală proprie (RSA 2048, 825 de zile) și certificatul serverului cu SAN `mosquitto`, `localhost`, `127.0.0.1`, plus `CERT_EXTRA_SAN` opțional. Generate de `scripts/gen-certs.sh` în containerul `wq-certs`. `certs/` nu intră în git. |
+| Autentificare | `allow_anonymous false`. Fișierul de parole se generează la fiecare pornire a brokerului, din `.env` (`mosquitto/entrypoint.sh`). Un utilizator pentru fiecare client. |
+| Autorizare | ACL în `mosquitto/config/acl` (tabelul de mai jos) |
+| Secrete | Toate parolele și tokenurile stau doar în `.env`. Cheile private stau doar în `certs/`. |
+
+| Utilizator | Poate scrie | Poate citi |
+|---|---|---|
+| `node1`, `node2` (`%u` = numele nodului) | `water/%u/ph`, `turbidity`, `temperature`, `status` | `sim/%u/inject` |
+| `edge-ai` | `water/+/score`, `water/+/anomaly`, `edge/status` | `water/+/ph`, `turbidity`, `temperature`, `edge/status` |
+| `telegraf` | – | `water/#`, `edge/status` |
+| `admin` (comanda `demo`) | tot | tot |
+
+Un nod nou (de exemplu `node3`) are nevoie doar de o parolă nouă în `.env` și de o linie în `mosquitto/entrypoint.sh`. ACL-ul se aplică automat prin `%u`.
+
+Verificarea e automată, cu `scripts/security_check.py` (19 verificări, vezi `TESTING.md`).

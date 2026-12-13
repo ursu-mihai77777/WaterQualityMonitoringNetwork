@@ -1,40 +1,36 @@
 # STATUS — unde am rămas
 
-**Actualizat:** 2026-12-13, după pasul 4.
+**Actualizat:** 2026-12-13, după pasul 5.
 
 ## Pe scurt
 
-Sistemul complet rulează în Docker: 2 noduri virtuale ESP32 → Mosquitto → edge-ai (EWMA + autoencoder int8) → Telegraf → InfluxDB → **Grafana, cu dashboard complet și alerte**. Evenimentele se pot declanșa la cerere cu comanda `demo`, deci proiectul se poate prezenta.
+Sistemul complet rulează în Docker, **securizat**: 2 noduri virtuale ESP32 → Mosquitto (TLS 8883, parole, ACL) → edge-ai (EWMA + autoencoder int8) → Telegraf → InfluxDB → Grafana, cu dashboard și alerte. Comanda `demo` declanșează evenimente la cerere. **Demo-ul se poate prezenta.**
 
-## Ultimul pas făcut: pasul 4, dashboard și mod demo
+## Ultimul pas făcut: pasul 5, securitatea
 
-- Dashboard-ul nou are 5 secțiuni:
-  - stare sistem (stații, gateway, apă OK/ALARMĂ);
-  - gauge-uri;
-  - grafice cu benzi roșii pe mărimea afectată și scorul AI;
-  - timeline EWMA vs AI, tabel cu alarme și alerte active;
-  - diagnoză edge (latență, timp de inferență, z-score).
-- Variabila **Stație** filtrează tot dashboard-ul.
-- Trei alerte Grafana: anomalie, stație offline, gateway offline.
-- **Mod demo:** `.\demo acid node1`, `.\demo offline node2` etc. Scenariul complet e în [docs/DEMO.md](docs/DEMO.md).
-- Captura pentru raport e în `docs/figures/fig_dashboard.png`.
-- Cum verifici: [docs/TESTING.md](docs/TESTING.md#pasul-4--dashboard-alerte-și-mod-demo).
+- Certificatele (CA proprie și certificatul serverului) se generează automat la primul `docker compose up`, în `certs/`.
+- Mosquitto acceptă doar TLS pe 8883, fără acces anonim, cu câte un utilizator pentru fiecare client și ACL.
+- Comenzi noi: `.\demo status` și `.\demo watch`. `mosquitto_sub` direct nu mai merge fără parolă.
+- Test automat: `python scripts/security_check.py` → 19/19.
+- Cum verifici: [docs/TESTING.md](docs/TESTING.md#pasul-5--securitate).
 
 **Constatări deschise pentru raport** (detalii în [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md)):
 - Autoencoderul rămâne în alarmă ~20 de citiri după fiecare eveniment.
 - `stuck` nu e detectat.
 
-## Următorul pas: pasul 5, securitatea
+## Următorul pas: pasul 6, experimentele
 
-1. Certificate generate local (CA proprie și certificat de server), cu un script care rulează în Docker.
-2. Mosquitto pe 8883 cu TLS, `allow_anonymous false`, fișier de parole și ACL. Fiecare nod scrie doar în `water/{nodul_lui}/#`. edge-ai, Telegraf și comanda demo au utilizatori proprii.
-3. Toate parolele stau în `.env`. Simulatorul, edge-ai, Telegraf și `demo` se conectează cu TLS și autentificare.
+1. E1: P/R/F1 pe metodă și pe tip de eveniment, pe un set offline mare, cu seed-uri fixe și mai multe repetări.
+2. E2: latența de detecție, în citiri și secunde de la începutul evenimentului.
+3. E3 și E4: latența end-to-end live, plus edge vs cloud (întârziere de rețea simulată și traficul trimis).
+4. E5: costul la edge (timp de inferență, memorie).
+5. Corecții de evaluat: alarmele false după eveniment și detecția `stuck`.
+6. Tabelele și graficele ajung în `docs/EXPERIMENTS.md` și `docs/figures/`.
 
 ## Ce rămâne după
 
 | Pas | Ce înseamnă |
 |---|---|
-| 6 | Experimente pentru raport: P/R/F1, latență, edge vs cloud |
 | 7 | Schelet de firmware ESP32 |
 
 ## Blocaje și întrebări deschise
@@ -45,4 +41,4 @@ Sistemul complet rulează în Docker: 2 noduri virtuale ESP32 → Mosquitto → 
 ## Starea git
 
 - Lucrăm direct pe `main`. Înainte de lucru dai **pull** (Sync), după commit dai **push**.
-- Ultimul commit: pasul 4. Verifică cu `git log --oneline -5`.
+- Ultimul commit: pasul 5. Verifică cu `git log --oneline -5`.

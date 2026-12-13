@@ -40,3 +40,13 @@ Ce s-a făcut și ce s-a verificat, în ordine cronologică. La fiecare intrare:
     - Alerta „Anomalie” trece în firing pe node1, iar „Stație offline” pe node2 după `docker kill`.
     - Testul de reboot a mers: `seq a revenit de la 93 la 0, stare resetata`.
     - Captură salvată în `docs/figures/fig_dashboard.png`.
+- **2026-12-13, pasul 5:** securitate.
+  - Containerul `wq-certs` generează CA-ul și certificatul serverului (SAN `mosquitto`, `localhost`, `127.0.0.1`).
+  - Mosquitto ascultă doar pe 8883 cu TLS, cu `allow_anonymous false`, fișier de parole generat din `.env` și ACL.
+  - Utilizatori dedicați pentru node1, node2, edge-ai, Telegraf și admin. Simulatorul, edge-ai, Telegraf și `demo` se conectează cu TLS și parolă.
+  - Comenzi noi: `demo watch` și `demo status`.
+  - Verificări:
+    - Toți clienții negociază TLS 1.3.
+    - `scripts/security_check.py`: 19/19 (Python 3.13, care verifică strict certificatele X.509).
+    - `demo acid` merge cap-coadă prin TLS.
+    - Toate interogările din dashboard rulează fără erori, iar alerta de anomalie se declanșează.

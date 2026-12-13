@@ -1,0 +1,20 @@
+pattern write water/%u/ph
+pattern write water/%u/turbidity
+pattern write water/%u/temperature
+pattern write water/%u/status
+pattern read sim/%u/inject
+
+user edge-ai
+topic read water/+/ph
+topic read water/+/turbidity
+topic read water/+/temperature
+topic write water/+/score
+topic write water/+/anomaly
+topic readwrite edge/status
+
+user telegraf
+topic read water/#
+topic read edge/status
+
+user admin
+topic readwrite #

@@ -5,6 +5,7 @@ set "NODE=%~2"
 set "DURATION=%~3"
 if "%NODE%"=="" set "NODE=node1"
 if "%ACTION%"=="" goto help
+set "MQ=--cafile /mosquitto/certs/ca.crt -h localhost -p 8883 -u admin -P $MQTT_ADMIN_PASSWORD"
 
 if /I "%ACTION%"=="offline" (
   docker kill wq-%NODE% >nul && echo %NODE% a cazut. In dashboard devine OFFLINE in cateva secunde.
@@ -22,6 +23,15 @@ if /I "%ACTION%"=="stop-all" (
   docker compose down && echo Sistem oprit.
   goto end
 )
+if /I "%ACTION%"=="watch" (
+  echo Mesajele MQTT live, prin TLS. Ctrl+C pentru oprire.
+  docker exec -it wq-mosquitto sh -c "mosquitto_sub %MQ% -v -t 'water/#' -t 'edge/status'"
+  goto end
+)
+if /I "%ACTION%"=="status" (
+  docker exec wq-mosquitto sh -c "mosquitto_sub %MQ% -v -W 2 -t 'water/+/status' -t 'edge/status' 2>/dev/null"
+  goto end
+)
 
 for %%E in (acid base mud hot slow_ph_drift stuck spike stop) do if /I "%ACTION%"=="%%E" goto inject
 echo Comanda necunoscuta: %ACTION%
@@ -30,7 +40,7 @@ goto help
 :inject
 set "PAYLOAD=%ACTION%"
 if not "%DURATION%"=="" set "PAYLOAD=%ACTION%:%DURATION%"
-docker exec wq-mosquitto mosquitto_pub -q 1 -t "sim/%NODE%/inject" -m "%PAYLOAD%" && echo Trimis "%PAYLOAD%" catre %NODE%. Apare la urmatoarea citire (maxim 5 s).
+docker exec wq-mosquitto sh -c "mosquitto_pub %MQ% -q 1 -t sim/%NODE%/inject -m %PAYLOAD%" && echo Trimis "%PAYLOAD%" catre %NODE%. Apare la urmatoarea citire (maxim 5 s).
 goto end
 
 :help
@@ -51,6 +61,8 @@ echo.
 echo Statii si sistem:
 echo   demo offline node1     statia cade (testeaza last will)
 echo   demo online node1      statia revine
+echo   demo status            cine e online (statii si gateway)
+echo   demo watch             mesajele MQTT live (Ctrl+C pentru oprire)
 echo   demo start             porneste tot sistemul
 echo   demo stop-all          opreste tot sistemul
 echo.

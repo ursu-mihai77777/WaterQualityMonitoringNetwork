@@ -35,3 +35,4 @@ Pinii ADC1 se folosesc pentru că ADC2 nu merge cât timp WiFi-ul e activ.
 - PlatformIO, framework Arduino, în folderul `firmware/` (pasul 7).
 - Publică exact contractul MQTT din [ARCHITECTURE.md](ARCHITECTURE.md): aceleași topicuri, `{"value","ts","seq"}`, o citire la 5 s, QoS 1, last will `offline`.
 - `ts` vine din NTP. `seq` pornește de la 0 la fiecare boot.
+- Securitate: conectare la `<IP laptop sau RPi>:8883` cu TLS. Conținutul lui `certs/ca.crt` e inclus în firmware, iar utilizatorul și parola nodului vin din `.env` (de exemplu `node1` / `MQTT_NODE1_PASSWORD`). Certificatul serverului trebuie să conțină IP-ul gateway-ului: `CERT_EXTRA_SAN=IP:192.168.x.y` în `.env`, apoi regenerezi certificatele (vezi `TESTING.md`, pasul 5).

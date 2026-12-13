@@ -9,7 +9,7 @@
 | T3 | Nod virtual ESP32: topicuri, status, last will, ground truth | 2 | Darius | gata | `simulator/` |
 | T4 | Serviciul `edge-ai`: EWMA + autoencoder, publicare anomalii | 3 | Darius | gata | `edge-ai/`, `docker-compose.yml` |
 | T5 | Telegraf + Grafana: variabila `node`, status, timeline, alerte, mod demo | 4 | Darius | gata | `telegraf/`, `grafana/`, `demo.cmd`, `demo.sh` |
-| T6 | TLS + autentificare + ACL în Mosquitto | 5 | | liber | `mosquitto/`, `certs/`, `.env` |
+| T6 | TLS + autentificare + ACL în Mosquitto | 5 | Darius | gata | `mosquitto/`, `scripts/`, `.env` |
 | T7 | Experimente: P/R/F1, latență, edge vs cloud | 6 | | liber | `experiments/`, `docs/EXPERIMENTS.md` |
 | T8 | Firmware ESP32 (PlatformIO) | 7 | | liber | `firmware/` |
 | T9 | Achiziție hardware și cablare | 7 | | liber | `docs/HARDWARE.md` |

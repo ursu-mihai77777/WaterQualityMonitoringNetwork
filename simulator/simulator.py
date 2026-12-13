@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from node_model import ALL_EVENTS, LEGACY_EVENTS, METRICS, VirtualNode
 
 DEFAULT_DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
+LOCAL_CA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "certs", "ca.crt")
 
 
 def env(name, default):
@@ -47,6 +48,8 @@ class MqttNode:
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=self.name)
         if args.username:
             self.client.username_pw_set(args.username, args.password)
+        if args.ca:
+            self.client.tls_set(ca_certs=args.ca)
         self.client.will_set(self.status_topic, "offline", qos=1, retain=True)
         self.client.on_connect = self.on_connect
         self.client.on_disconnect = self.on_disconnect
@@ -109,7 +112,7 @@ class MqttNode:
 def run_live(args, events):
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     nodes = [MqttNode(VirtualNode.create(n, node_rng(args.seed, n), events), args, run_id) for n in args.node_ids]
-    print(f"broker {args.host}:{args.port}, noduri {', '.join(args.node_ids)}, interval {args.interval}s")
+    print(f"broker {args.host}:{args.port} {'tls' if args.ca else 'fara tls'}, noduri {', '.join(args.node_ids)}, interval {args.interval}s")
 
     stop = threading.Event()
     signal.signal(signal.SIGINT, lambda *_: stop.set())
@@ -153,7 +156,8 @@ def main():
     ap = argparse.ArgumentParser(description="nod virtual esp32 pentru calitatea apei")
     ap.add_argument("--node-ids", default=env("NODE_IDS", "node1,node2"))
     ap.add_argument("--host", default=env("MQTT_HOST", "localhost"))
-    ap.add_argument("--port", type=int, default=int(env("MQTT_PORT", "1883")))
+    ap.add_argument("--port", type=int, default=int(env("MQTT_PORT", "8883")))
+    ap.add_argument("--ca", default=env("MQTT_CA", LOCAL_CA if os.path.exists(LOCAL_CA) else ""))
     ap.add_argument("--username", default=env("MQTT_USERNAME", ""))
     ap.add_argument("--password", default=env("MQTT_PASSWORD", ""))
     ap.add_argument("--qos", type=int, default=1)

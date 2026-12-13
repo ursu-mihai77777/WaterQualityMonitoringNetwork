@@ -9,7 +9,8 @@ from baseline import METRICS
 from detector import EdgeDetector
 
 MQTT_HOST = os.environ.get("MQTT_HOST", "localhost")
-MQTT_PORT = int(os.environ.get("MQTT_PORT", "1883"))
+MQTT_PORT = int(os.environ.get("MQTT_PORT", "8883"))
+MQTT_CA = os.environ.get("MQTT_CA", "")
 MQTT_USERNAME = os.environ.get("MQTT_USERNAME", "")
 MQTT_PASSWORD = os.environ.get("MQTT_PASSWORD", "")
 MODEL_DIR = os.environ.get("MODEL_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "model"))
@@ -32,6 +33,8 @@ class EdgeService:
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="edge-ai", clean_session=False)
         if MQTT_USERNAME:
             self.client.username_pw_set(MQTT_USERNAME, MQTT_PASSWORD)
+        if MQTT_CA:
+            self.client.tls_set(ca_certs=MQTT_CA)
         self.client.will_set(STATUS_TOPIC, "offline", qos=1, retain=True)
         self.client.on_connect = self.on_connect
         self.client.on_message = self.on_message
@@ -43,7 +46,8 @@ class EdgeService:
             return
         client.subscribe([(f"water/+/{m}", 1) for m in METRICS])
         client.publish(STATUS_TOPIC, "online", qos=1, retain=True)
-        print(f"edge-ai conectat la {MQTT_HOST}:{MQTT_PORT}, autoencoder: {self.detector.ae_backend}", flush=True)
+        print(f"edge-ai conectat la {MQTT_HOST}:{MQTT_PORT} ({'tls' if MQTT_CA else 'fara tls'}), "
+              f"autoencoder: {self.detector.ae_backend}", flush=True)
 
     def on_message(self, client, userdata, msg):
         try:

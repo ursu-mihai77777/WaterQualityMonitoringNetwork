@@ -32,6 +32,8 @@ Se rulează în terminal, din folderul proiectului. Pe Windows (cmd sau PowerShe
 | `.\demo stop node1` | Oprește evenimentul curent | Valorile revin la normal |
 | `.\demo offline node1` | Stația 1 „cade” | Devine OFFLINE (last will), iar alerta „Stație offline” pornește |
 | `.\demo online node1` | Stația 1 revine | Redevine ONLINE |
+| `.\demo status` | Arată cine e online (stații și gateway) | |
+| `.\demo watch` | Fluxul de mesaje MQTT live, prin TLS (Ctrl+C pentru oprire) | |
 | `.\demo stop-all` | Oprește tot sistemul | |
 
 Fără argumente, `.\demo` afișează lista de comenzi.
@@ -54,8 +56,9 @@ Fără argumente, `.\demo` afișează lista de comenzi.
 | 4 | Nimic | **Ultimele alarme** și **Alerte active:** ce mărime e afectată, ce metodă a prins-o, latența, alerta Grafana. |
 | 5 | `.\demo slow_ph_drift node2` | **Cine a detectat și când:** „Poluarea lentă e greu de prins statistic. Rândul AI se face roșu înaintea rândului EWMA. De asta folosim două metode.” |
 | 6 | `.\demo offline node1` | Stația devine OFFLINE, iar alerta „Stație offline” pornește. „Dacă o stație pierde curentul sau rețeaua, brokerul anunță singur (last will).” Apoi `.\demo online node1`. |
-| 7 | Opțional, în consolă: `docker compose logs -f edge-ai` | „Acesta e serviciul de pe gateway. Rulează modelul int8 de 10 KB, cu inferență în ~50 µs.” |
-| 8 | Deschizi `docs/EXPERIMENTS.md` | Rezultatele: precision, recall și F1 pe metodă și pe tip de eveniment. |
+| 7 | `python scripts/security_check.py` | „Comunicația e criptată TLS. Fiecare stație are parola ei și poate scrie doar pe topicurile ei. O stație compromisă nu poate trimite date în numele alteia și nu poate da alarme false.” Rezultat: 19/19. |
+| 8 | Opțional, în consolă: `docker compose logs -f edge-ai` | „Acesta e serviciul de pe gateway. Rulează modelul int8 de 10 KB, cu inferență în ~50 µs.” |
+| 9 | Deschizi `docs/EXPERIMENTS.md` | Rezultatele: precision, recall și F1 pe metodă și pe tip de eveniment. |
 
 ## După prezentare
 
